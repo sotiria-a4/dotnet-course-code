@@ -27,8 +27,8 @@ SELECT [ComputerId],
        [VideoCard]
 FROM   TutorialAppSchema.Computer;
 
-SELECT * FROM TutorialAppSchema.Computer;
-
+SELECT *
+FROM   TutorialAppSchema.Computer;
 
 --WHERE  1 = 0;
 SET IDENTITY_INSERT TutorialAppSchema.Computer ON;
@@ -42,9 +42,7 @@ INSERT  INTO TutorialAppSchema.Computer (
     [Price],
     [VideoCard]
 )
-VALUES 
- ('Sample-Motherboard', 4, 1, 0, '2022-01-01', 1000, 'Sample-VideoCard');
+VALUES                                  ('Sample-Motherboard', 4, 1, 0, '2022-01-01', 1000, 'Sample-VideoCard');
 
 DELETE TutorialAppSchema.Computer
 WHERE  ComputerId = 1;
-

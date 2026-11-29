@@ -726,3 +726,198 @@ Clustered index    = taksinomei ton idio ton pinaka, mono 1.
 Nonclustered index = ksexwristo eyretirio, polla.
 INCLUDE            = epipleon stiles mesa sto index, gia na min paei ston pinaka.
 Filtered index     = index mono gia tis grammes tou WHERE.
+
+
+-----------------------------------------
+
+SQL: AGGREGATES, GROUP BY, APPLY, IMEROMINIES KAI UPDATE ME JOIN (arxeio SQL/SQLQuery_1.sql)
+
+1. AGGREGATE FUNCTIONS
+
+Synartiseis pou pairnoun POLLES grammes kai epistrefoun MIA timh.
+
+SUM(Salary)   = athroisma
+MIN(Salary)   = mikroteri timi
+MAX(Salary)   = megalyteri timi
+AVG(Salary)   = mesos oros
+COUNT(*)      = posoi grammes yparxoun
+STRING_AGG(Users.UserId, ', ') = enwnei tis times se ena keimeno, px "3, 8, 15"
+
+- Ta SUM, MIN, MAX, AVG agnooun ta NULL.
+- To COUNT(*) metraei OLES tis grammes. To COUNT(stili) metraei mono osa den einai NULL.
+- To STRING_AGG den egguatai seira. Gia seira:
+  STRING_AGG(Users.UserId, ', ') WITHIN GROUP (ORDER BY Users.UserId)
+
+
+2. GROUP BY
+
+SELECT ISNULL([UserJobInfo].[Department], 'No Department Listed') AS Department,
+       SUM([UserSalary].[Salary]) AS Salary,
+       MIN([UserSalary].[Salary]) AS MinSalary,
+       MAX([UserSalary].[Salary]) AS MaxSalary,
+       AVG([UserSalary].[Salary]) AS AvgSalary,
+       COUNT(*) AS PeopleInDepartment,
+       STRING_AGG(Users.UserId, ', ') AS UsersIds
+FROM TutorialAppSchema.Users AS Users
+    INNER JOIN TutorialAppSchema.UserSalary AS UserSalary
+        ON UserSalary.UserId = Users.UserId
+    LEFT JOIN TutorialAppSchema.UserJobInfo AS UserJobInfo
+        ON UserJobInfo.UserId = Users.UserId
+WHERE Users.Active = 1
+GROUP BY [UserJobInfo].[Department]
+ORDER BY ISNULL([UserJobInfo].[Department], 'No Department Listed') DESC
+
+Ti kanei:
+- Xwrizei tis grammes se OMADES, mia omada gia kathe Department.
+- Gia kathe omada ypologizei ta aggregates.
+- To apotelesma exei MIA grammi ana Department, oxi mia grammi ana xristi.
+- Apantaei stin erwtisi: "Posa plirwnoume se kathe tmima?"
+
+Px:
+Xristes:  1 IT 3000, 2 IT 5000, 3 HR 4000, 4 NULL 2000
+
+Department            | Salary | MinSalary | MaxSalary | AvgSalary | PeopleInDepartment | UsersIds
+IT                    | 8000   | 3000      | 5000      | 4000      | 2                  | 1, 2
+HR                    | 4000   | 4000      | 4000      | 4000      | 1                  | 3
+No Department Listed  | 2000   | 2000      | 2000      | 2000      | 1                  | 4
+
+KANONAS GROUP BY:
+Kathe stili tou SELECT prepei na einai 'h mesa sto GROUP BY 'h mesa se aggregate function.
+- Department -> einai sto GROUP BY.
+- Salary     -> einai mesa se SUM, MIN, MAX, AVG.
+- An evaza sketo Users.Email, tha evgaze error: mia omada exei polla Email
+  kai i SQL den kserei poio na deiksei.
+
+ISNULL:
+ISNULL(timi, antikatastasi) = an i timi einai NULL, epistrefei tin antikatastasi.
+- Xreiazetai giati me to LEFT JOIN, osoi den exoun JobInfo exoun Department = NULL.
+- To GROUP BY vazei OLA ta NULL se MIA omada, kai to ISNULL tis dinei onoma.
+
+SEIRA EKTELESIS:
+FROM / JOIN -> WHERE -> GROUP BY -> aggregates -> SELECT -> ORDER BY
+
+WHERE vs HAVING:
+WHERE  = filtrarei GRAMMES prin to GROUP BY (px mono energoi xristes).
+HAVING = filtrarei OMADES meta to GROUP BY (px tmimata me panw apo 10 atoma):
+         HAVING COUNT(*) > 10
+
+
+3. CROSS APPLY KAI OUTER APPLY
+
+SELECT [Users].[UserId],
+       [UserJobInfo].[Department],
+       DepartmentAverage.AvgSalary,
+       [UserSalary].[Salary],
+       ...
+FROM TutorialAppSchema.Users AS Users
+    INNER JOIN TutorialAppSchema.UserSalary AS UserSalary
+        ON UserSalary.UserId = Users.UserId
+    LEFT JOIN TutorialAppSchema.UserJobInfo AS UserJobInfo
+        ON UserJobInfo.UserId = Users.UserId
+    CROSS APPLY (
+        SELECT ISNULL([UserJobInfo2].[Department], 'No Department Listed') AS Department,
+               AVG([UserSalary2].[Salary]) AS AvgSalary
+        FROM TutorialAppSchema.UserSalary AS UserSalary2
+            LEFT JOIN TutorialAppSchema.UserJobInfo AS UserJobInfo2
+                ON UserJobInfo2.UserId = UserSalary2.UserId
+        WHERE [UserJobInfo2].[Department] = [UserJobInfo].[Department]
+        GROUP BY [UserJobInfo2].[Department]
+    ) AS DepartmentAverage
+
+Ti kanei:
+- Gia KATHE xristi deixnei ton misthos tou KAI ton meso oro tou tmimatos tou, dipla-dipla.
+- Etsi sygkrinw: "Pairnei o xristis perissotera 'h ligotera apo ton meso oro tou tmimatos?"
+
+Pws douleuei to APPLY:
+- Gia KATHE grammi tou eksoterikou query, trexei to subquery mesa sto APPLY.
+- To subquery mporei na xrisimopoiei times apo tin trexousa grammi (edw UserJobInfo.Department).
+  Me ena aplo JOIN auto den ginetai.
+- To apotelesma to onomazoume (AS DepartmentAverage) kai to xrisimopoioume san pinaka:
+  DepartmentAverage.AvgSalary.
+
+CROSS APPLY = san INNER JOIN. An to subquery den epistrepsei tipota, i grammi tou xristi FEVGEI.
+OUTER APPLY = san LEFT JOIN. An to subquery den epistrepsei tipota, o xristis MENEI me NULL.
+
+Giati UserSalary2 kai UserJobInfo2:
+- Mesa sto APPLY xrisimopoioume tous idious pinakes me to eksoteriko query.
+- Ta alias me to 2 xwrizoun ton eswteriko pinaka apo ton eksoteriko.
+  UserJobInfo2.Department = to tmima kathe grammis MESA sto subquery.
+  UserJobInfo.Department  = to tmima tou xristi pou eksetazoume twra (APO EKSW).
+
+NULL = NULL DEN einai true:
+- Sti SQL to NULL simainei "agnwsto", ara dyo NULL den einai "isa".
+- Sto query me WHERE [UserJobInfo2].[Department] = [UserJobInfo].[Department]
+  oi xristes xwris tmima den vriskoun meso oro, kai me to CROSS APPLY FEVGOUN apo to apotelesma.
+- Lysi: ISNULL kai stis 2 meries, opws sto UPDATE:
+  WHERE ISNULL([UserJobInfo2].[Department], 'No Department Listed')
+      = ISNULL([UserJobInfo].[Department], 'No Department Listed')
+
+TOP 1 (se sxolio):
+- SELECT TOP 1 = fere mono tin prwti grammi.
+- Edw den xreiazetai: to WHERE afinei ena tmima kai to GROUP BY to kanei mia grammi.
+
+PROSOXH:
+- To subquery den exei WHERE Active = 1, ara o mesos oros metraei KAI tous anenergous.
+  Gi' auto mporei na diaferei apo to AvgSalary tou GROUP BY query.
+- To subquery trexei gia kathe xristi, ara se megalous pinakes einai argo.
+
+
+4. IMEROMINIES
+
+SELECT GETDATE()                        -> trexousa imerominia kai wra
+SELECT DATEADD(YEAR, -5, GETDATE())     -> prosthetei (edw afairei) 5 xronia
+SELECT DATEDIFF(YEAR, arxi, telos)      -> diafora anamesa se 2 imerominies
+
+- DATEADD(monada, posotita, imerominia): monada = YEAR, MONTH, DAY, HOUR, MINUTE ...
+  Arnitiki posotita = pisw sto xrono.
+- DATEDIFF(monada, arxi, telos) = telos - arxi.
+  An i arxi einai META to telos, to apotelesma einai ARNITIKO:
+  DATEDIFF(MINUTE, prin_5_xronia, twra) -> thetiko
+  DATEDIFF(MINUTE, twra, prin_5_xronia) -> arnitiko
+
+
+5. ALTER TABLE KAI UPDATE ME JOIN
+
+ALTER TABLE TutorialAppSchema.UserSalary ADD AvgSalary DECIMAL(18,4)
+- Prosthetei nea stili ston pinaka. Oi yparxouses grammes tin exoun NULL.
+- DECIMAL(18,4) = mexri 18 psifia synolika, apo ta opoia 4 meta tin ypodiastoli.
+- Trexei mia fora. An to ksanatrekso, vgazei error oti i stili yparxei idi.
+
+UPDATE UserSalary
+    SET UserSalary.AvgSalary = DepartmentAverage.AvgSalary
+FROM TutorialAppSchema.UserSalary AS UserSalary
+    LEFT JOIN TutorialAppSchema.UserJobInfo AS UserJobInfo
+        ON UserJobInfo.UserId = UserSalary.UserId
+    CROSS APPLY ( ... ) AS DepartmentAverage
+
+- UPDATE me FROM: mporw na enimerwsw ena pinaka xrisimopoiwntas times apo JOIN / APPLY.
+- Meta to UPDATE grafw to ALIAS tou pinaka pou allazei (UserSalary).
+- Xwris WHERE allazoun OLES oi grammes pou vgainoun apo to FROM.
+- Edw to ISNULL einai kai stis 2 meries, ara kai oi xristes xwris tmima pairnoun meso oro.
+
+GIATI TO KANOUME:
+- O mesos oros ypologizetai MIA fora kai apothikeuetai.
+- Meta to SELECT ton diavazei etoimo (UserSalary.AvgSalary), xwris APPLY, ara pio grigora.
+
+PROSOXH:
+- I timi den enimerwnetai moni tis. An allaksei enas misthos,
+  prepei na ksanatreksw to UPDATE, alliws to AvgSalary menei palio.
+- Prin apo kathe UPDATE, trexw prwta to idio FROM me SELECT gia na dw ti tha allaksei.
+
+
+6. NA TO THYMAMAI
+
+Aggregate     = polles grammes -> mia timi (SUM, MIN, MAX, AVG, COUNT, STRING_AGG).
+GROUP BY      = mia grammi ana omada. Kathe stili tou SELECT: sto GROUP BY 'h se aggregate.
+ISNULL        = antikathista to NULL me alli timi.
+WHERE         = filtrarei grammes PRIN to GROUP BY.
+HAVING        = filtrarei omades META to GROUP BY.
+APPLY         = trexei ena subquery gia kathe grammi, me prosvasi stis times tis.
+CROSS APPLY   = san INNER JOIN.
+OUTER APPLY   = san LEFT JOIN.
+NULL = NULL   = DEN einai true. Gia sygkrisi xrisimopoiw ISNULL stis 2 meries.
+GETDATE       = twra.
+DATEADD       = prosthetw xrono se imerominia.
+DATEDIFF      = diafora anamesa se 2 imerominies (telos - arxi).
+ALTER TABLE   = allazw ti domi tou pinaka (px nea stili).
+UPDATE + FROM = enimerwnw grammes me times apo JOIN / APPLY.
