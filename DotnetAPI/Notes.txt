@@ -1,0 +1,175 @@
+=====================================================================
+ DOTNET WEB API - NOTES (Program.cs / Minimal API template)
+=====================================================================
+
+---------------------------------------------------------------------
+1. WHAT IS A REST API
+---------------------------------------------------------------------
+Ένα API είναι ένας server που τρέχει συνέχεια και περιμένει HTTP requests. Ένας client (browser, Postman, frontend) στέλνει ένα request σε ένα endpoint (π.χ. /weatherforecast) με ένα HTTP method. 
+Ο server εκτελεί τη λογική σου και επιστρέφει ένα response: status code (200, 404, 500…) και συνήθως JSON.
+
+- An API runs on a server that keeps running and WAITS for HTTP requests.
+- A client (browser, Postman, frontend app) sends a request to an ENDPOINT
+  (a URL route, e.g. /weatherforecast) using an HTTP METHOD.
+- Depending on the endpoint, the method and the data we send, our logic
+  runs and the server sends back a RESPONSE (status code + usually JSON).
+
+HTTP methods (verbs):
+  GET     -> read data             ("give me whatever is at /users")
+  POST    -> create new data       (data is sent in the request body)
+  PUT     -> replace/update data
+  PATCH   -> partially update data
+  DELETE  -> delete data
+
+Common status codes:
+  200 OK, 201 Created, 204 No Content
+  400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found
+  500 Internal Server Error
+
+REST is STATELESS: every request carries everything the server needs.
+The server does not "remember" the previous request.
+
+---------------------------------------------------------------------
+2. PROGRAM.CS - THE ENTRY POINT
+---------------------------------------------------------------------
+Program.cs uses "top-level statements": no Main() method, no class.
+The code runs from top to bottom when the app starts.
+It has 2 phases, separated by builder.Build():
+
+  PHASE 1 - CONFIGURE SERVICES (before Build)
+  PHASE 2 - CONFIGURE THE PIPELINE + ENDPOINTS (after Build), then Run
+
+var builder = WebApplication.CreateBuilder(args);
+  - Creates a WebApplicationBuilder. It prepares everything the app needs:
+      * Configuration  (appsettings.json, appsettings.{Environment}.json,
+                        environment variables, command-line args)
+      * Logging
+      * The Dependency Injection (DI) container -> builder.Services
+      * The web server (Kestrel) that will listen for requests
+  - args = command-line arguments passed to the app.
+
+builder.Services.Add...()
+  - Here we REGISTER services in the DI container
+    (e.g. AddControllers(), AddOpenApi(), DbContext, our own classes).
+  - Registering = "telling .NET these things exist, so it can create
+    and give them to whoever needs them".
+  - MUST happen BEFORE builder.Build().
+
+var app = builder.Build();
+  - Builds the WebApplication from everything configured above.
+  - After this point, services can no longer be added.
+
+---------------------------------------------------------------------
+3. MIDDLEWARE PIPELINE
+---------------------------------------------------------------------
+- Every request passes through a chain of MIDDLEWARE components,
+  in the ORDER they are added (app.Use...). Each one can do something
+  with the request, pass it on to the next, or stop it and respond.
+- The response travels back through the same chain in reverse order.
+- ORDER MATTERS (e.g. authentication before authorization).
+
+if (app.Environment.IsDevelopment()) { ... }
+  - The environment comes from ASPNETCORE_ENVIRONMENT
+    (set to "Development" in Properties/launchSettings.json).
+  - Development-only things (OpenAPI docs, Swagger UI, detailed errors)
+    go here, so they are not exposed in Production.
+
+app.UseHttpsRedirection();
+  - Middleware that redirects HTTP requests to HTTPS.
+  - In this project it is in the ELSE block, so it runs only outside
+    Development. This way we can call http://localhost:5189 from Postman
+    locally without being redirected / getting certificate issues.
+
+---------------------------------------------------------------------
+4. OPENAPI / SWAGGER
+---------------------------------------------------------------------
+OpenAPI = a standard SPECIFICATION (a JSON document) that describes all
+the endpoints of an API: routes, methods, parameters, response types.
+
+builder.Services.AddOpenApi();
+  - Registers the services that SCAN our endpoints and generate
+    that OpenAPI document.
+app.MapOpenApi();
+  - Exposes the document as an endpoint: /openapi/v1.json
+  - It is only JSON, no UI.
+  - Needs the NuGet package Microsoft.AspNetCore.OpenApi.
+    (Currently commented out and the package is not in the .csproj.)
+
+Swagger UI
+  - A web page built on top of the OpenAPI document where we can SEE
+    and TEST our endpoints from the browser. More powerful than raw JSON.
+  - Since .NET 9 it is NOT included in the template by default;
+    we add it with a package (e.g. Swashbuckle.AspNetCore).
+
+Postman
+  - An external tool to send requests to our API and see the responses.
+
+---------------------------------------------------------------------
+5. THE SAMPLE ENDPOINT (MINIMAL API)
+---------------------------------------------------------------------
+app.MapGet("/weatherforecast", () => { ... })
+  - Maps a GET request on the route /weatherforecast to a function
+    (lambda) that runs when the request arrives.
+  - "Go GET /weatherforecast" -> the lambda creates 5 random forecasts
+    and returns them. ASP.NET Core automatically serializes the
+    returned object to JSON and responds with 200 OK.
+  - Enumerable.Range(1, 5).Select(...)  -> 5 items, one per next day
+  - Random.Shared.Next(-20, 55)          -> random temperature
+  - .ToArray()                           -> materialize the result
+
+.WithName("GetWeatherForecast")
+  - Gives the endpoint a unique name (used by OpenAPI and for
+    generating links to it).
+
+var summaries = new[] { ... }
+  - Just a sample array of strings, used to pick a random summary.
+
+record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+  - A RECORD = a class designed mostly to hold data (a model / DTO).
+    Immutable, compared by value, short syntax.
+  - string? -> the "?" means the value may be null (Nullable is enabled
+    in the .csproj).
+  - TemperatureF => ...  -> a computed, read-only property
+    (C / 0.5556 is roughly C * 1.8, then + 32).
+  - The record is at the BOTTOM because, with top-level statements,
+    type declarations must come after the executable code.
+
+app.Run();
+  - Starts the server. It BLOCKS here and keeps listening for requests
+    until the app is stopped. Code after it does not run.
+
+---------------------------------------------------------------------
+6. MINIMAL APIs vs CONTROLLERS
+---------------------------------------------------------------------
+- app.MapGet / MapPost ... in Program.cs = MINIMAL APIs.
+  Good for small services and demos.
+- In most production applications we use CONTROLLERS:
+  classes (e.g. UserController : ControllerBase) that group related
+  endpoints together, with attributes like [ApiController],
+  [Route("[controller]")], [HttpGet], [HttpPost].
+- To use controllers:
+      builder.Services.AddControllers();   // before Build
+      app.MapControllers();                // after Build
+- We will delete the weatherforecast sample code and move our
+  endpoints into controllers.
+
+---------------------------------------------------------------------
+7. OTHER PROJECT FILES
+---------------------------------------------------------------------
+DotnetAPI.csproj
+  - Sdk="Microsoft.NET.Sdk.Web"  -> this is a web project
+  - TargetFramework net10.0      -> .NET version
+  - Nullable enable              -> compiler warns about possible nulls
+  - ImplicitUsings enable        -> common "using" statements are added
+                                    automatically
+  - <ItemGroup> PackageReference -> NuGet packages go here
+
+Properties/launchSettings.json
+  - Only for running LOCALLY (dotnet run / IDE).
+  - Profiles "http" (http://localhost:5189) and
+    "https" (https://localhost:7230).
+  - Sets ASPNETCORE_ENVIRONMENT = Development.
+
+appsettings.json / appsettings.Development.json
+  - Configuration (logging levels, later connection strings, etc.).
+  - The Development file overrides values when running in Development.
