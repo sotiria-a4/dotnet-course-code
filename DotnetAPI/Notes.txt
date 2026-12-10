@@ -173,3 +173,219 @@ Properties/launchSettings.json
 appsettings.json / appsettings.Development.json
   - Configuration (logging levels, later connection strings, etc.).
   - The Development file overrides values when running in Development.
+
+---------------------------------------------------------------------
+8. STARTUP.CS + PROGRAM.CS (palio) vs MONO PROGRAM.CS (neo)
+---------------------------------------------------------------------
+Giati to mathainoume: an doulepsw se palio project (.NET Core 3.1 / 5)
+tha deis 2 arxeia. Apo .NET 6 kai meta yparxei MONO to Program.cs.
+Kanoun AKRIVWS to idio pragma, apla Microsoft ta enwse se ena arxeio.
+
+--- PALIO (.NET Core 3.1 / .NET 5): 2 arxeia, ~50 grammes to kathena ---
+
+Program.cs
+  - Exei namespace, class Program kai static void Main().
+  - CreateHostBuilder(args) -> Host.CreateDefaultBuilder(args)
+      .ConfigureWebHostDefaults(webBuilder =>
+          webBuilder.UseStartup<Startup>());
+  - Dhladh: ftiaxnei to host kai "pernaei" olh th douleia sto Startup.cs.
+  - Sto Main kalei .Build().Run() -> ekei trexei to app.
+
+Startup.cs  (2 methodoi)
+  ConfigureServices(IServiceCollection services)
+    - services.AddControllers();
+    - = oti grafoume twra me builder.Services.Add...()
+  Configure(IApplicationBuilder app, IWebHostEnvironment env)
+    - if (env.IsDevelopment()) app.UseDeveloperExceptionPage();
+    - app.UseHttpsRedirection();
+    - app.UseRouting();
+    - app.UseAuthorization();
+    - app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
+    - = oti grafoume twra meta to builder.Build() me app.Use...()
+
+--- NEO (.NET 6+): 1 arxeio, ~25 grammes ---
+
+Program.cs
+  - Top-level statements: xwris namespace, class, Main
+    ("magic pixie dust" - ta ftiaxnei o compiler sto background).
+  - ImplicitUsings: ta koina usings mpainoun aftomata.
+  - var builder = WebApplication.CreateBuilder(args);
+  - builder.Services.AddControllers(); ...
+  - var app = builder.Build();
+  - app.Use...(); app.MapControllers();
+  - app.Run();
+
+--- ANTISTOIXIA (poy paei ti) ---
+
+  PALIO                                    NEO
+  CreateHostBuilder + CreateDefaultBuilder -> WebApplication.CreateBuilder(args)
+  + ConfigureWebHostDefaults + UseStartup
+  Startup.ConfigureServices(services)      -> builder.Services.Add...()
+  Startup.Configure(app, env)              -> app.Use...() meta to Build()
+  env.IsDevelopment()                      -> app.Environment.IsDevelopment()
+  UseRouting() + UseEndpoints(            -> app.MapControllers();
+      e => e.MapControllers())
+  .Build().Run() mesa sto Main             -> app.Run(); sto telos
+  (kanena Swagger)                         -> AddSwaggerGen / UseSwagger / UseSwaggerUI
+                                              (apo .NET 6, edw me Swashbuckle)
+
+KANONAS gia palio project: oti leei to course me builder.Services
+paei sto ConfigureServices, kai oti leei me app paei sto Configure.
+
+--- UseRouting + UseEndpoints vs MapControllers ---
+
+Palio, se 2 vimata:
+  - UseRouting(): otan erthei request, "kratane" to route
+    (p.x. /weatherforecast) gia na kseroume poy na to steiloume.
+  - UseEndpoints(e => e.MapControllers()): pairnei afto to route kai
+    apofasizei se poio controller paei (p.x. WeatherForecastController)
+    kai poia methodo tha kalesei.
+
+Neo, app.MapControllers():
+  - To kanei PROLHPTIKA (preemptively), prin erthei kapoio request:
+    "poious controllers exw; poia routes exw;"
+  - Vriskei ta routes apo tous controllers kai ta kanei map,
+    kai meta perimenei requests se afta ta routes.
+  - Etsi otan erthei to request de xreiazetai na to steiloume prwta
+    se ena endpoint kai meta na apofasisoume poy tha paei.
+  - Sto background xrhsimopoiei akoma endpoints kai routing gia na
+    kanei map tous controllers, apla de xreiazetai na to grapsoume emeis.
+
+--- UseDeveloperExceptionPage ---
+
+  - Sto palio project yphrxe mesa sto if (IsDevelopment).
+  - Xwris afto, otan apotyxei ena request, o client vlepei mono genika
+    errors: 500 Internal Server Error, 404, h' ena "CORS error"
+    (pou 9 stis 10 fores DEN einai pragmatika CORS error).
+  - Me afto, to response deixnei to PRAGMATIKO error poy eide h C#,
+    opws sto console.
+  - Xrhsimo gia ton frontend dev poy kanei testing: mporei na mas pei
+    "pairnw afto to error" kai na to diorthwsoume pio grhgora.
+  - MONO se Development, oxi se production (de theloume na fainontai
+    esoterikes plirofories).
+  - Apo .NET 6 kai meta to developer exception page einai energo
+    AFTOMATA se Development, gi' afto de to vlepoume sto Program.cs.
+
+--- UseHttpsRedirection ---
+  - O Dominic to vazei se else (mono ektos Development) to kanei comment,
+    giati sto development to frontend trexei syxna se http.
+
+--- SYMPERASMA ---
+  - 2 arxeia x ~50 grammes  ->  1 arxeio ~25 grammes.
+  - Fygane: namespace, class, constructor, Main, epanalamvanomenos kwdikas.
+  - Leitourgika IDIO apotelesma.
+  - De gyrname to Program.cs pisw se class (opws sto console app) giati
+    de tha prosthesoume methodous ekei, ola ta xeirizetai to framework.
+
+---------------------------------------------------------------------
+9. PRWTOS CUSTOM CONTROLLER (UserController)
+---------------------------------------------------------------------
+Vhmata poy kaname:
+  1. Antigrafh tou WeatherForecastController -> UserController.cs
+  2. Allagh onomatos class se UserController
+  3. Prosthiki constructor
+  4. Svhsame summaries + model, grapsame dikh mas methodo
+  5. Program.cs: builder.Services.AddControllers() + app.MapControllers()
+
+--- O KWDIKAS GRAMMH-GRAMMH ---
+
+using Microsoft.AspNetCore.Mvc;
+  - Fernei ta ApiController, Route, HttpGet, ControllerBase, IActionResult.
+
+namespace DotnetAPI.Controllers;
+  - File-scoped namespace (me ";" xwris {}), isxyei gia olo to arxeio.
+  - Symvash: <ProjectName>.<Fakelos>  -> DotnetAPI.Controllers
+
+[ApiController]
+  - Attribute (tag) poy dinei etoimh leitourgikothta:
+    * An leipei h einai lathos mia parametros -> AUTOMATA 400 Bad Request
+      (de grafoume emeis elegxous).
+    * Vriskei MONO tou apo poy erxetai kathe parametros
+      (route / query / body) - "binding source inference".
+    * Ta errors epistrefontai se typopoihmeno JSON (ProblemDetails).
+    * Apaitei attribute routing ([Route] / [HttpGet("...")]).
+
+[Route("[controller]")]
+  - To vasiko route OLOU tou controller.
+  - [controller] = token: to onoma ths class XWRIS to "Controller".
+      UserController            -> /User
+      WeatherForecastController -> /WeatherForecast
+  - Ta routes DEN einai case-sensitive: /user == /User
+
+public class UserController : ControllerBase
+  - Klhronomei (:) apo ControllerBase -> pairnoume Ok(), NotFound(),
+    BadRequest() ktl.
+  - ControllerBase = xwris Views (gia API).
+    Controller (xwris Base) = me Views (gia MVC sites me HTML).
+  - To onoma PREPEI na teleiwnei se "Controller".
+
+public UserController() { }
+  - Constructor: idio onoma me thn class, trexei otan dhmiourgeitai
+    o controller (se KATHE request ftiaxnetai neos).
+  - Argotera tha "pairnei" (dependency injection) to IConfiguration
+    gia th syndesh me th vash.
+  - PREPEI na einai PUBLIC! Alliws error:
+      "A suitable constructor for type 'UserController' could not be
+       located" -> to framework de mporei na ton "dei" / kalesei.
+
+[HttpGet("GetUsers/{testValue}")]
+  - H methodos apanta se GET requests.
+  - To route ths methodou ENWNETAI me to route tou controller:
+      [Route("[controller]")] + [HttpGet("GetUsers/{testValue}")]
+      = /User/GetUsers/{testValue}
+  - To "/" anamesa to vazei mono tou.
+  - {testValue} = route (path) parameter -> to onoma PREPEI na einai
+    idio me to onoma ths parametrou ths methodou.
+
+public string[] GetUsers(string testValue)
+  - Epistrefoume string[] -> to framework to kanei AUTOMATA JSON:
+      ["test1","test2","hello"]
+  - Enallaktika: IActionResult = "opoiodhpote API response"
+    (catch-all, p.x. return Ok(data); return NotFound();)
+  - Senior tip: ActionResult<string[]> = kai ta dyo, typos gia to
+    Swagger KAI dynatothta na epistrepseis NotFound() ktl.
+
+--- IMPLICIT (query) vs EXPLICIT (route) PARAMETER ---
+
+  IMPLICIT - query string
+    [HttpGet("test")]  +  Test(string testValue)
+    URL: /User/test?testValue=hello
+    - Prepei o client na KSEREI to onoma ths parametrou.
+    - Xwris ?testValue= -> 400 error, giati einai REQUIRED
+      (string xwris "?" kai xwris default timh, me Nullable enable).
+    - Gia optional: string? testValue  h'  string testValue = ""
+
+  EXPLICIT - route parameter (afto protimame sto course)
+    [HttpGet("test/{testValue}")]  +  Test(string testValue)
+    URL: /User/test/hello
+    - Fainetai kathara sto route kai sto Swagger -> eykolo gia ton
+      frontend dev na kserei ti na steilei.
+
+  PROSOXH: sto URL ola einai hdh string -> OXI eisagwgika.
+    ?testValue="abc" -> h timh ginetai  "abc"  ME ta eisagwgika.
+  Kena sto URL: /User/test/this is a test -> o browser ta kanei %20.
+
+--- dotnet run vs dotnet watch run ---
+  dotnet run
+    - Trexei to app. Gia kathe allagh: Ctrl+C kai ksana dotnet run.
+    - DEN anoigei browser.
+  dotnet watch run
+    - "Parakolouthei" ton kwdika: hot reload xwris na kleinei o server.
+    - Anoigei browser (launchBrowser + launchUrl sto launchSettings.json).
+    - "Hot reload of changes succeeded" = h allagh efarmosthke.
+    - An rwthsei restart (palies ekdoseis): A = Always, R = restart twra.
+    - Ctrl + R = FORCE restart (click prwta MESA sto terminal).
+    - Kane Ctrl+R otan allazeis parametrous/routes/models: to Swagger
+      syxna de ta deixnei mono me hot reload.
+
+--- WeatherForecastController (to "deigma" tou template) ---
+  - private readonly string[] _summaries
+      private = mono mesa sthn class, readonly = de ksanadinetai timh,
+      _onoma = symvash gia private fields.
+  - [HttpGet("", Name = "WeatherForecast")]
+      "" = sth riza tou controller -> GET /WeatherForecast
+      Name = onoma tou route (gia na ftiaxneis links pros afto).
+  - IEnumerable<WeatherForecast> = "lista/seira" apo WeatherForecast.
+  - public record WeatherForecast(...) = to model (dedomena).
+    Se kanoniko project ta models mpainoun se fakelo Models/.
+  - To svhnoume otan ftiaxoume tous dikous mas controllers.
