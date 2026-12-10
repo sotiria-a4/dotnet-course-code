@@ -389,3 +389,58 @@ public string[] GetUsers(string testValue)
   - public record WeatherForecast(...) = to model (dedomena).
     Se kanoniko project ta models mpainoun se fakelo Models/.
   - To svhnoume otan ftiaxoume tous dikous mas controllers.
+
+---------------------------------------------------------------------
+10. SYNDESH ME TH VASH (Dapper)
+---------------------------------------------------------------------
+Packages: Dapper, Microsoft.Data.SqlClient
+          AutoMapper --version 14.0.0 (apo v15 kai meta einai emporiko)
+
+H roh:
+  appsettings.json (ConnectionStrings:DefaultConnection)
+    -> IConfiguration -> UserController(IConfiguration config)
+    -> new DataContextDapper(config) -> SQL Server
+
+Data/DataContextDapper.cs = h class poy milaei me th vash:
+  LoadData<T>(sql)            -> SELECT, polles grammes (IEnumerable<T>)
+  LoadDataSingle<T>(sql)      -> SELECT, AKRIVWS 1 grammh (alliws exception)
+  ExecuteSql(sql)             -> INSERT/UPDATE/DELETE, true an allakse kati
+  ExecuteSqlWithRowCount(sql) -> to idio, alla epistrefei POSES grammes
+
+  - <T> = o typos poy perimenoume, p.x. LoadDataSingle<DateTime>(...)
+  - To Dapper anoigei kai kleinei mono tou th syndesh.
+
+Test: GET /User/TestConnection -> SELECT GETDATE() -> hmeromhnia/wra
+      tou SQL Server. An th doume, h syndesh doulevei.
+
+PROSOXH:
+  - Kwdikos sto connection string -> poteeee sto GitHub (user secrets).
+  - Times tou xrhsth POTE mesa sto SQL string (SQL injection)
+
+---------------------------------------------------------------------
+11. PORTS + CORS
+---------------------------------------------------------------------
+Ports (launchSettings.json): http 5000, https 5001 (prin htan 5189/7230).
+
+CORS = o browser mplokarei ena frontend apo allo origin (p.x. allo port),
+ektos an to API to epitrepei.
+  - AddCors(...)  -> orizoume ta policies (prin to Build)
+  - UseCors(...)  -> dialegoume poio isxyei (meta to Build)
+  - DevCors  = localhost:4200 / 3000 / 8000 (Angular / React / Vue)
+  - ProdCors = mono to domain tou production site
+  - Postman kai Swagger den epireazontai.
+
+---------------------------------------------------------------------
+12. USER MODELS (fakelos Models/)
+---------------------------------------------------------------------
+Model = class poy antistoixei se pinaka: 1 property gia kathe sthlh.
+To Dapper gemizei ta properties me vash to ONOMA ths sthlhs.
+
+  Users       -> UserId, FirstName, LastName, Email, Gender, Active
+  UserJobInfo -> UserId, JobTitle, Department
+  UserSalary  -> UserId, Salary, AvgSalary
+
+  - To UserId syndeei ta 3 models metaksy tous.
+  - Constructor me "" sta strings -> na mhn einai null (Nullable enable).
+  - decimal gia xrhmata (akriveia), bool gia to Active (bit sthn SQL).
+  - partial = h class mporei na symplhrwthei kai se allo arxeio.
