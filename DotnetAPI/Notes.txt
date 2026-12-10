@@ -173,3 +173,106 @@ Properties/launchSettings.json
 appsettings.json / appsettings.Development.json
   - Configuration (logging levels, later connection strings, etc.).
   - The Development file overrides values when running in Development.
+
+---------------------------------------------------------------------
+8. STARTUP.CS + PROGRAM.CS (palio) vs MONO PROGRAM.CS (neo)
+---------------------------------------------------------------------
+Giati to mathainoume: an doulepsw se palio project (.NET Core 3.1 / 5)
+tha deis 2 arxeia. Apo .NET 6 kai meta yparxei MONO to Program.cs.
+Kanoun AKRIVWS to idio pragma, apla Microsoft ta enwse se ena arxeio.
+
+--- PALIO (.NET Core 3.1 / .NET 5): 2 arxeia, ~50 grammes to kathena ---
+
+Program.cs
+  - Exei namespace, class Program kai static void Main().
+  - CreateHostBuilder(args) -> Host.CreateDefaultBuilder(args)
+      .ConfigureWebHostDefaults(webBuilder =>
+          webBuilder.UseStartup<Startup>());
+  - Dhladh: ftiaxnei to host kai "pernaei" olh th douleia sto Startup.cs.
+  - Sto Main kalei .Build().Run() -> ekei trexei to app.
+
+Startup.cs  (2 methodoi)
+  ConfigureServices(IServiceCollection services)
+    - services.AddControllers();
+    - = oti grafoume twra me builder.Services.Add...()
+  Configure(IApplicationBuilder app, IWebHostEnvironment env)
+    - if (env.IsDevelopment()) app.UseDeveloperExceptionPage();
+    - app.UseHttpsRedirection();
+    - app.UseRouting();
+    - app.UseAuthorization();
+    - app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
+    - = oti grafoume twra meta to builder.Build() me app.Use...()
+
+--- NEO (.NET 6+): 1 arxeio, ~25 grammes ---
+
+Program.cs
+  - Top-level statements: xwris namespace, class, Main
+    ("magic pixie dust" - ta ftiaxnei o compiler sto background).
+  - ImplicitUsings: ta koina usings mpainoun aftomata.
+  - var builder = WebApplication.CreateBuilder(args);
+  - builder.Services.AddControllers(); ...
+  - var app = builder.Build();
+  - app.Use...(); app.MapControllers();
+  - app.Run();
+
+--- ANTISTOIXIA (poy paei ti) ---
+
+  PALIO                                    NEO
+  CreateHostBuilder + CreateDefaultBuilder -> WebApplication.CreateBuilder(args)
+  + ConfigureWebHostDefaults + UseStartup
+  Startup.ConfigureServices(services)      -> builder.Services.Add...()
+  Startup.Configure(app, env)              -> app.Use...() meta to Build()
+  env.IsDevelopment()                      -> app.Environment.IsDevelopment()
+  UseRouting() + UseEndpoints(            -> app.MapControllers();
+      e => e.MapControllers())
+  .Build().Run() mesa sto Main             -> app.Run(); sto telos
+  (kanena Swagger)                         -> AddSwaggerGen / UseSwagger / UseSwaggerUI
+                                              (apo .NET 6, edw me Swashbuckle)
+
+KANONAS gia palio project: oti leei to course me builder.Services
+paei sto ConfigureServices, kai oti leei me app paei sto Configure.
+
+--- UseRouting + UseEndpoints vs MapControllers ---
+
+Palio, se 2 vimata:
+  - UseRouting(): otan erthei request, "kratane" to route
+    (p.x. /weatherforecast) gia na kseroume poy na to steiloume.
+  - UseEndpoints(e => e.MapControllers()): pairnei afto to route kai
+    apofasizei se poio controller paei (p.x. WeatherForecastController)
+    kai poia methodo tha kalesei.
+
+Neo, app.MapControllers():
+  - To kanei PROLHPTIKA (preemptively), prin erthei kapoio request:
+    "poious controllers exw; poia routes exw;"
+  - Vriskei ta routes apo tous controllers kai ta kanei map,
+    kai meta perimenei requests se afta ta routes.
+  - Etsi otan erthei to request de xreiazetai na to steiloume prwta
+    se ena endpoint kai meta na apofasisoume poy tha paei.
+  - Sto background xrhsimopoiei akoma endpoints kai routing gia na
+    kanei map tous controllers, apla de xreiazetai na to grapsoume emeis.
+
+--- UseDeveloperExceptionPage ---
+
+  - Sto palio project yphrxe mesa sto if (IsDevelopment).
+  - Xwris afto, otan apotyxei ena request, o client vlepei mono genika
+    errors: 500 Internal Server Error, 404, h' ena "CORS error"
+    (pou 9 stis 10 fores DEN einai pragmatika CORS error).
+  - Me afto, to response deixnei to PRAGMATIKO error poy eide h C#,
+    opws sto console.
+  - Xrhsimo gia ton frontend dev poy kanei testing: mporei na mas pei
+    "pairnw afto to error" kai na to diorthwsoume pio grhgora.
+  - MONO se Development, oxi se production (de theloume na fainontai
+    esoterikes plirofories).
+  - Apo .NET 6 kai meta to developer exception page einai energo
+    AFTOMATA se Development, gi' afto de to vlepoume sto Program.cs.
+
+--- UseHttpsRedirection ---
+  - O Dominic to vazei se else (mono ektos Development) to kanei comment,
+    giati sto development to frontend trexei syxna se http.
+
+--- SYMPERASMA ---
+  - 2 arxeia x ~50 grammes  ->  1 arxeio ~25 grammes.
+  - Fygane: namespace, class, constructor, Main, epanalamvanomenos kwdikas.
+  - Leitourgika IDIO apotelesma.
+  - De gyrname to Program.cs pisw se class (opws sto console app) giati
+    de tha prosthesoume methodous ekei, ola ta xeirizetai to framework.
