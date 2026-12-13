@@ -1,0 +1,446 @@
+=====================================================================
+ DOTNET WEB API - NOTES (Program.cs / Minimal API template)
+=====================================================================
+
+---------------------------------------------------------------------
+1. WHAT IS A REST API
+---------------------------------------------------------------------
+Ένα API είναι ένας server που τρέχει συνέχεια και περιμένει HTTP requests. Ένας client (browser, Postman, frontend) στέλνει ένα request σε ένα endpoint (π.χ. /weatherforecast) με ένα HTTP method. 
+Ο server εκτελεί τη λογική σου και επιστρέφει ένα response: status code (200, 404, 500…) και συνήθως JSON.
+
+- An API runs on a server that keeps running and WAITS for HTTP requests.
+- A client (browser, Postman, frontend app) sends a request to an ENDPOINT
+  (a URL route, e.g. /weatherforecast) using an HTTP METHOD.
+- Depending on the endpoint, the method and the data we send, our logic
+  runs and the server sends back a RESPONSE (status code + usually JSON).
+
+HTTP methods (verbs):
+  GET     -> read data             ("give me whatever is at /users")
+  POST    -> create new data       (data is sent in the request body)
+  PUT     -> replace/update data
+  PATCH   -> partially update data
+  DELETE  -> delete data
+
+Common status codes:
+  200 OK, 201 Created, 204 No Content
+  400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found
+  500 Internal Server Error
+
+REST is STATELESS: every request carries everything the server needs.
+The server does not "remember" the previous request.
+
+---------------------------------------------------------------------
+2. PROGRAM.CS - THE ENTRY POINT
+---------------------------------------------------------------------
+Program.cs uses "top-level statements": no Main() method, no class.
+The code runs from top to bottom when the app starts.
+It has 2 phases, separated by builder.Build():
+
+  PHASE 1 - CONFIGURE SERVICES (before Build)
+  PHASE 2 - CONFIGURE THE PIPELINE + ENDPOINTS (after Build), then Run
+
+var builder = WebApplication.CreateBuilder(args);
+  - Creates a WebApplicationBuilder. It prepares everything the app needs:
+      * Configuration  (appsettings.json, appsettings.{Environment}.json,
+                        environment variables, command-line args)
+      * Logging
+      * The Dependency Injection (DI) container -> builder.Services
+      * The web server (Kestrel) that will listen for requests
+  - args = command-line arguments passed to the app.
+
+builder.Services.Add...()
+  - Here we REGISTER services in the DI container
+    (e.g. AddControllers(), AddOpenApi(), DbContext, our own classes).
+  - Registering = "telling .NET these things exist, so it can create
+    and give them to whoever needs them".
+  - MUST happen BEFORE builder.Build().
+
+var app = builder.Build();
+  - Builds the WebApplication from everything configured above.
+  - After this point, services can no longer be added.
+
+---------------------------------------------------------------------
+3. MIDDLEWARE PIPELINE
+---------------------------------------------------------------------
+- Every request passes through a chain of MIDDLEWARE components,
+  in the ORDER they are added (app.Use...). Each one can do something
+  with the request, pass it on to the next, or stop it and respond.
+- The response travels back through the same chain in reverse order.
+- ORDER MATTERS (e.g. authentication before authorization).
+
+if (app.Environment.IsDevelopment()) { ... }
+  - The environment comes from ASPNETCORE_ENVIRONMENT
+    (set to "Development" in Properties/launchSettings.json).
+  - Development-only things (OpenAPI docs, Swagger UI, detailed errors)
+    go here, so they are not exposed in Production.
+
+app.UseHttpsRedirection();
+  - Middleware that redirects HTTP requests to HTTPS.
+  - In this project it is in the ELSE block, so it runs only outside
+    Development. This way we can call http://localhost:5189 from Postman
+    locally without being redirected / getting certificate issues.
+
+---------------------------------------------------------------------
+4. OPENAPI / SWAGGER
+---------------------------------------------------------------------
+OpenAPI = a standard SPECIFICATION (a JSON document) that describes all
+the endpoints of an API: routes, methods, parameters, response types.
+
+builder.Services.AddOpenApi();
+  - Registers the services that SCAN our endpoints and generate
+    that OpenAPI document.
+app.MapOpenApi();
+  - Exposes the document as an endpoint: /openapi/v1.json
+  - It is only JSON, no UI.
+  - Needs the NuGet package Microsoft.AspNetCore.OpenApi.
+    (Currently commented out and the package is not in the .csproj.)
+
+Swagger UI
+  - A web page built on top of the OpenAPI document where we can SEE
+    and TEST our endpoints from the browser. More powerful than raw JSON.
+  - Since .NET 9 it is NOT included in the template by default;
+    we add it with a package (e.g. Swashbuckle.AspNetCore).
+
+Postman
+  - An external tool to send requests to our API and see the responses.
+
+---------------------------------------------------------------------
+5. THE SAMPLE ENDPOINT (MINIMAL API)
+---------------------------------------------------------------------
+app.MapGet("/weatherforecast", () => { ... })
+  - Maps a GET request on the route /weatherforecast to a function
+    (lambda) that runs when the request arrives.
+  - "Go GET /weatherforecast" -> the lambda creates 5 random forecasts
+    and returns them. ASP.NET Core automatically serializes the
+    returned object to JSON and responds with 200 OK.
+  - Enumerable.Range(1, 5).Select(...)  -> 5 items, one per next day
+  - Random.Shared.Next(-20, 55)          -> random temperature
+  - .ToArray()                           -> materialize the result
+
+.WithName("GetWeatherForecast")
+  - Gives the endpoint a unique name (used by OpenAPI and for
+    generating links to it).
+
+var summaries = new[] { ... }
+  - Just a sample array of strings, used to pick a random summary.
+
+record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+  - A RECORD = a class designed mostly to hold data (a model / DTO).
+    Immutable, compared by value, short syntax.
+  - string? -> the "?" means the value may be null (Nullable is enabled
+    in the .csproj).
+  - TemperatureF => ...  -> a computed, read-only property
+    (C / 0.5556 is roughly C * 1.8, then + 32).
+  - The record is at the BOTTOM because, with top-level statements,
+    type declarations must come after the executable code.
+
+app.Run();
+  - Starts the server. It BLOCKS here and keeps listening for requests
+    until the app is stopped. Code after it does not run.
+
+---------------------------------------------------------------------
+6. MINIMAL APIs vs CONTROLLERS
+---------------------------------------------------------------------
+- app.MapGet / MapPost ... in Program.cs = MINIMAL APIs.
+  Good for small services and demos.
+- In most production applications we use CONTROLLERS:
+  classes (e.g. UserController : ControllerBase) that group related
+  endpoints together, with attributes like [ApiController],
+  [Route("[controller]")], [HttpGet], [HttpPost].
+- To use controllers:
+      builder.Services.AddControllers();   // before Build
+      app.MapControllers();                // after Build
+- We will delete the weatherforecast sample code and move our
+  endpoints into controllers.
+
+---------------------------------------------------------------------
+7. OTHER PROJECT FILES
+---------------------------------------------------------------------
+DotnetAPI.csproj
+  - Sdk="Microsoft.NET.Sdk.Web"  -> this is a web project
+  - TargetFramework net10.0      -> .NET version
+  - Nullable enable              -> compiler warns about possible nulls
+  - ImplicitUsings enable        -> common "using" statements are added
+                                    automatically
+  - <ItemGroup> PackageReference -> NuGet packages go here
+
+Properties/launchSettings.json
+  - Only for running LOCALLY (dotnet run / IDE).
+  - Profiles "http" (http://localhost:5189) and
+    "https" (https://localhost:7230).
+  - Sets ASPNETCORE_ENVIRONMENT = Development.
+
+appsettings.json / appsettings.Development.json
+  - Configuration (logging levels, later connection strings, etc.).
+  - The Development file overrides values when running in Development.
+
+---------------------------------------------------------------------
+8. STARTUP.CS + PROGRAM.CS (palio) vs MONO PROGRAM.CS (neo)
+---------------------------------------------------------------------
+Giati to mathainoume: an doulepsw se palio project (.NET Core 3.1 / 5)
+tha deis 2 arxeia. Apo .NET 6 kai meta yparxei MONO to Program.cs.
+Kanoun AKRIVWS to idio pragma, apla Microsoft ta enwse se ena arxeio.
+
+--- PALIO (.NET Core 3.1 / .NET 5): 2 arxeia, ~50 grammes to kathena ---
+
+Program.cs
+  - Exei namespace, class Program kai static void Main().
+  - CreateHostBuilder(args) -> Host.CreateDefaultBuilder(args)
+      .ConfigureWebHostDefaults(webBuilder =>
+          webBuilder.UseStartup<Startup>());
+  - Dhladh: ftiaxnei to host kai "pernaei" olh th douleia sto Startup.cs.
+  - Sto Main kalei .Build().Run() -> ekei trexei to app.
+
+Startup.cs  (2 methodoi)
+  ConfigureServices(IServiceCollection services)
+    - services.AddControllers();
+    - = oti grafoume twra me builder.Services.Add...()
+  Configure(IApplicationBuilder app, IWebHostEnvironment env)
+    - if (env.IsDevelopment()) app.UseDeveloperExceptionPage();
+    - app.UseHttpsRedirection();
+    - app.UseRouting();
+    - app.UseAuthorization();
+    - app.UseEndpoints(endpoints => { endpoints.MapControllers(); });
+    - = oti grafoume twra meta to builder.Build() me app.Use...()
+
+--- NEO (.NET 6+): 1 arxeio, ~25 grammes ---
+
+Program.cs
+  - Top-level statements: xwris namespace, class, Main
+    ("magic pixie dust" - ta ftiaxnei o compiler sto background).
+  - ImplicitUsings: ta koina usings mpainoun aftomata.
+  - var builder = WebApplication.CreateBuilder(args);
+  - builder.Services.AddControllers(); ...
+  - var app = builder.Build();
+  - app.Use...(); app.MapControllers();
+  - app.Run();
+
+--- ANTISTOIXIA (poy paei ti) ---
+
+  PALIO                                    NEO
+  CreateHostBuilder + CreateDefaultBuilder -> WebApplication.CreateBuilder(args)
+  + ConfigureWebHostDefaults + UseStartup
+  Startup.ConfigureServices(services)      -> builder.Services.Add...()
+  Startup.Configure(app, env)              -> app.Use...() meta to Build()
+  env.IsDevelopment()                      -> app.Environment.IsDevelopment()
+  UseRouting() + UseEndpoints(            -> app.MapControllers();
+      e => e.MapControllers())
+  .Build().Run() mesa sto Main             -> app.Run(); sto telos
+  (kanena Swagger)                         -> AddSwaggerGen / UseSwagger / UseSwaggerUI
+                                              (apo .NET 6, edw me Swashbuckle)
+
+KANONAS gia palio project: oti leei to course me builder.Services
+paei sto ConfigureServices, kai oti leei me app paei sto Configure.
+
+--- UseRouting + UseEndpoints vs MapControllers ---
+
+Palio, se 2 vimata:
+  - UseRouting(): otan erthei request, "kratane" to route
+    (p.x. /weatherforecast) gia na kseroume poy na to steiloume.
+  - UseEndpoints(e => e.MapControllers()): pairnei afto to route kai
+    apofasizei se poio controller paei (p.x. WeatherForecastController)
+    kai poia methodo tha kalesei.
+
+Neo, app.MapControllers():
+  - To kanei PROLHPTIKA (preemptively), prin erthei kapoio request:
+    "poious controllers exw; poia routes exw;"
+  - Vriskei ta routes apo tous controllers kai ta kanei map,
+    kai meta perimenei requests se afta ta routes.
+  - Etsi otan erthei to request de xreiazetai na to steiloume prwta
+    se ena endpoint kai meta na apofasisoume poy tha paei.
+  - Sto background xrhsimopoiei akoma endpoints kai routing gia na
+    kanei map tous controllers, apla de xreiazetai na to grapsoume emeis.
+
+--- UseDeveloperExceptionPage ---
+
+  - Sto palio project yphrxe mesa sto if (IsDevelopment).
+  - Xwris afto, otan apotyxei ena request, o client vlepei mono genika
+    errors: 500 Internal Server Error, 404, h' ena "CORS error"
+    (pou 9 stis 10 fores DEN einai pragmatika CORS error).
+  - Me afto, to response deixnei to PRAGMATIKO error poy eide h C#,
+    opws sto console.
+  - Xrhsimo gia ton frontend dev poy kanei testing: mporei na mas pei
+    "pairnw afto to error" kai na to diorthwsoume pio grhgora.
+  - MONO se Development, oxi se production (de theloume na fainontai
+    esoterikes plirofories).
+  - Apo .NET 6 kai meta to developer exception page einai energo
+    AFTOMATA se Development, gi' afto de to vlepoume sto Program.cs.
+
+--- UseHttpsRedirection ---
+  - O Dominic to vazei se else (mono ektos Development) to kanei comment,
+    giati sto development to frontend trexei syxna se http.
+
+--- SYMPERASMA ---
+  - 2 arxeia x ~50 grammes  ->  1 arxeio ~25 grammes.
+  - Fygane: namespace, class, constructor, Main, epanalamvanomenos kwdikas.
+  - Leitourgika IDIO apotelesma.
+  - De gyrname to Program.cs pisw se class (opws sto console app) giati
+    de tha prosthesoume methodous ekei, ola ta xeirizetai to framework.
+
+---------------------------------------------------------------------
+9. PRWTOS CUSTOM CONTROLLER (UserController)
+---------------------------------------------------------------------
+Vhmata poy kaname:
+  1. Antigrafh tou WeatherForecastController -> UserController.cs
+  2. Allagh onomatos class se UserController
+  3. Prosthiki constructor
+  4. Svhsame summaries + model, grapsame dikh mas methodo
+  5. Program.cs: builder.Services.AddControllers() + app.MapControllers()
+
+--- O KWDIKAS GRAMMH-GRAMMH ---
+
+using Microsoft.AspNetCore.Mvc;
+  - Fernei ta ApiController, Route, HttpGet, ControllerBase, IActionResult.
+
+namespace DotnetAPI.Controllers;
+  - File-scoped namespace (me ";" xwris {}), isxyei gia olo to arxeio.
+  - Symvash: <ProjectName>.<Fakelos>  -> DotnetAPI.Controllers
+
+[ApiController]
+  - Attribute (tag) poy dinei etoimh leitourgikothta:
+    * An leipei h einai lathos mia parametros -> AUTOMATA 400 Bad Request
+      (de grafoume emeis elegxous).
+    * Vriskei MONO tou apo poy erxetai kathe parametros
+      (route / query / body) - "binding source inference".
+    * Ta errors epistrefontai se typopoihmeno JSON (ProblemDetails).
+    * Apaitei attribute routing ([Route] / [HttpGet("...")]).
+
+[Route("[controller]")]
+  - To vasiko route OLOU tou controller.
+  - [controller] = token: to onoma ths class XWRIS to "Controller".
+      UserController            -> /User
+      WeatherForecastController -> /WeatherForecast
+  - Ta routes DEN einai case-sensitive: /user == /User
+
+public class UserController : ControllerBase
+  - Klhronomei (:) apo ControllerBase -> pairnoume Ok(), NotFound(),
+    BadRequest() ktl.
+  - ControllerBase = xwris Views (gia API).
+    Controller (xwris Base) = me Views (gia MVC sites me HTML).
+  - To onoma PREPEI na teleiwnei se "Controller".
+
+public UserController() { }
+  - Constructor: idio onoma me thn class, trexei otan dhmiourgeitai
+    o controller (se KATHE request ftiaxnetai neos).
+  - Argotera tha "pairnei" (dependency injection) to IConfiguration
+    gia th syndesh me th vash.
+  - PREPEI na einai PUBLIC! Alliws error:
+      "A suitable constructor for type 'UserController' could not be
+       located" -> to framework de mporei na ton "dei" / kalesei.
+
+[HttpGet("GetUsers/{testValue}")]
+  - H methodos apanta se GET requests.
+  - To route ths methodou ENWNETAI me to route tou controller:
+      [Route("[controller]")] + [HttpGet("GetUsers/{testValue}")]
+      = /User/GetUsers/{testValue}
+  - To "/" anamesa to vazei mono tou.
+  - {testValue} = route (path) parameter -> to onoma PREPEI na einai
+    idio me to onoma ths parametrou ths methodou.
+
+public string[] GetUsers(string testValue)
+  - Epistrefoume string[] -> to framework to kanei AUTOMATA JSON:
+      ["test1","test2","hello"]
+  - Enallaktika: IActionResult = "opoiodhpote API response"
+    (catch-all, p.x. return Ok(data); return NotFound();)
+  - Senior tip: ActionResult<string[]> = kai ta dyo, typos gia to
+    Swagger KAI dynatothta na epistrepseis NotFound() ktl.
+
+--- IMPLICIT (query) vs EXPLICIT (route) PARAMETER ---
+
+  IMPLICIT - query string
+    [HttpGet("test")]  +  Test(string testValue)
+    URL: /User/test?testValue=hello
+    - Prepei o client na KSEREI to onoma ths parametrou.
+    - Xwris ?testValue= -> 400 error, giati einai REQUIRED
+      (string xwris "?" kai xwris default timh, me Nullable enable).
+    - Gia optional: string? testValue  h'  string testValue = ""
+
+  EXPLICIT - route parameter (afto protimame sto course)
+    [HttpGet("test/{testValue}")]  +  Test(string testValue)
+    URL: /User/test/hello
+    - Fainetai kathara sto route kai sto Swagger -> eykolo gia ton
+      frontend dev na kserei ti na steilei.
+
+  PROSOXH: sto URL ola einai hdh string -> OXI eisagwgika.
+    ?testValue="abc" -> h timh ginetai  "abc"  ME ta eisagwgika.
+  Kena sto URL: /User/test/this is a test -> o browser ta kanei %20.
+
+--- dotnet run vs dotnet watch run ---
+  dotnet run
+    - Trexei to app. Gia kathe allagh: Ctrl+C kai ksana dotnet run.
+    - DEN anoigei browser.
+  dotnet watch run
+    - "Parakolouthei" ton kwdika: hot reload xwris na kleinei o server.
+    - Anoigei browser (launchBrowser + launchUrl sto launchSettings.json).
+    - "Hot reload of changes succeeded" = h allagh efarmosthke.
+    - An rwthsei restart (palies ekdoseis): A = Always, R = restart twra.
+    - Ctrl + R = FORCE restart (click prwta MESA sto terminal).
+    - Kane Ctrl+R otan allazeis parametrous/routes/models: to Swagger
+      syxna de ta deixnei mono me hot reload.
+
+--- WeatherForecastController (to "deigma" tou template) ---
+  - private readonly string[] _summaries
+      private = mono mesa sthn class, readonly = de ksanadinetai timh,
+      _onoma = symvash gia private fields.
+  - [HttpGet("", Name = "WeatherForecast")]
+      "" = sth riza tou controller -> GET /WeatherForecast
+      Name = onoma tou route (gia na ftiaxneis links pros afto).
+  - IEnumerable<WeatherForecast> = "lista/seira" apo WeatherForecast.
+  - public record WeatherForecast(...) = to model (dedomena).
+    Se kanoniko project ta models mpainoun se fakelo Models/.
+  - To svhnoume otan ftiaxoume tous dikous mas controllers.
+
+---------------------------------------------------------------------
+10. SYNDESH ME TH VASH (Dapper)
+---------------------------------------------------------------------
+Packages: Dapper, Microsoft.Data.SqlClient
+          AutoMapper --version 14.0.0 (apo v15 kai meta einai emporiko)
+
+H roh:
+  appsettings.json (ConnectionStrings:DefaultConnection)
+    -> IConfiguration -> UserController(IConfiguration config)
+    -> new DataContextDapper(config) -> SQL Server
+
+Data/DataContextDapper.cs = h class poy milaei me th vash:
+  LoadData<T>(sql)            -> SELECT, polles grammes (IEnumerable<T>)
+  LoadDataSingle<T>(sql)      -> SELECT, AKRIVWS 1 grammh (alliws exception)
+  ExecuteSql(sql)             -> INSERT/UPDATE/DELETE, true an allakse kati
+  ExecuteSqlWithRowCount(sql) -> to idio, alla epistrefei POSES grammes
+
+  - <T> = o typos poy perimenoume, p.x. LoadDataSingle<DateTime>(...)
+  - To Dapper anoigei kai kleinei mono tou th syndesh.
+
+Test: GET /User/TestConnection -> SELECT GETDATE() -> hmeromhnia/wra
+      tou SQL Server. An th doume, h syndesh doulevei.
+
+PROSOXH:
+  - Kwdikos sto connection string -> poteeee sto GitHub (user secrets).
+  - Times tou xrhsth POTE mesa sto SQL string (SQL injection)
+
+---------------------------------------------------------------------
+11. PORTS + CORS
+---------------------------------------------------------------------
+Ports (launchSettings.json): http 5000, https 5001 (prin htan 5189/7230).
+
+CORS = o browser mplokarei ena frontend apo allo origin (p.x. allo port),
+ektos an to API to epitrepei.
+  - AddCors(...)  -> orizoume ta policies (prin to Build)
+  - UseCors(...)  -> dialegoume poio isxyei (meta to Build)
+  - DevCors  = localhost:4200 / 3000 / 8000 (Angular / React / Vue)
+  - ProdCors = mono to domain tou production site
+  - Postman kai Swagger den epireazontai.
+
+---------------------------------------------------------------------
+12. USER MODELS (fakelos Models/)
+---------------------------------------------------------------------
+Model = class poy antistoixei se pinaka: 1 property gia kathe sthlh.
+To Dapper gemizei ta properties me vash to ONOMA ths sthlhs.
+
+  Users       -> UserId, FirstName, LastName, Email, Gender, Active
+  UserJobInfo -> UserId, JobTitle, Department
+  UserSalary  -> UserId, Salary, AvgSalary
+
+  - To UserId syndeei ta 3 models metaksy tous.
+  - Constructor me "" sta strings -> na mhn einai null (Nullable enable).
+  - decimal gia xrhmata (akriveia), bool gia to Active (bit sthn SQL).
+  - partial = h class mporei na symplhrwthei kai se allo arxeio.
