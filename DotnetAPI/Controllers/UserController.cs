@@ -121,6 +121,85 @@ public class UserController : ControllerBase
         throw new Exception("Fail to Delete User");
     }
 
+    [HttpGet("GetUsersSalary")]
+    //  public IActionResult Test()
+    public IEnumerable<UserSalary> GetUsersSalary()
+    {
+        string sql = @"
+            SELECT [UserId],
+                [Salary],
+                [AvgSalary]
+            FROM TutorialAppSchema.UserSalary";
+        IEnumerable<UserSalary> userSalaries = _dapper.LoadData<UserSalary>(sql);
+        return userSalaries;
+    }
+
+    [HttpGet("GetSingleUserSalary/{userId}")]
+    //  public IActionResult Test()
+    public UserSalary GetSingleUserSalary(int userId)
+    {
+        string sql = @"
+            SELECT [UserId],
+                [Salary],
+                [AvgSalary]
+            FROM TutorialAppSchema.UserSalary
+                WHERE UserId =" + userId.ToString();
+        UserSalary userSalary = _dapper.LoadDataSingle<UserSalary>(sql);
+        return userSalary;
+    }
+
+    [HttpPut("EditUserSalary")]
+    public IActionResult EditUserSalary(UserSalary userSalary)
+    {
+        string sql = @"
+        UPDATE TutorialAppSchema.UserSalary
+            SET [Salary] = '" + userSalary.Salary +
+             "' WHERE UserId = " + userSalary.UserId;
+        Console.WriteLine(sql);
+        if (_dapper.ExecuteSql(sql))
+        {
+            return Ok();
+        }
+        throw new Exception("Fail to Update User");
+    }
+
+    [HttpPost("AddUserSalary")]
+    public IActionResult AddUserSalary(UserSalary userSalary)
+    {
+        string sql = @"
+        INSERT INTO TutorialAppSchema.UserSalary(
+            UserId,
+            Salary
+        ) VALUES (" + userSalary.UserId
+            + ", " + userSalary.Salary
+            + ")";
+
+
+        Console.WriteLine(sql);
+        if (_dapper.ExecuteSql(sql))
+        {
+            return Ok();
+        }
+        throw new Exception("Fail to Add User Salary");
+    }
+
+    [HttpDelete("DeleteUserSalary/{userId}")]
+
+    public IActionResult DeleteUserSalary(int userId)
+    {
+        string sql = @"
+        DELETE FROM TutorialAppSchema.UserSalary
+            WHERE UserId = " + userId.ToString();
+
+        Console.WriteLine(sql);
+        if (_dapper.ExecuteSql(sql))
+        {
+            return Ok();
+        }
+        throw new Exception("Fail to Delete UserSalary");
+    }
+
+
 
 }
 
