@@ -124,6 +124,91 @@ public class UserEFController : ControllerBase
         throw new Exception("Failed to Get User");
     }
 
+    [HttpGet("GetUsersJobInfo")]
+    //  public IActionResult Test()
+    public IEnumerable<UserJobInfo> GetUsersJobInfo()
+    {
+
+        IEnumerable<UserJobInfo> userJobInfos = _entityFramework.UserJobInfo.ToList<UserJobInfo>();
+        return userJobInfos;
+    }
+
+    [HttpGet("GetSingleUserJobInfo/{userId}")]
+    public UserJobInfo GetSingleUserJobInfo(int userId)
+    {
+        UserJobInfo? userJobInfo = _entityFramework.UserJobInfo
+            .Where(u => u.UserId == userId)
+            .FirstOrDefault<UserJobInfo>();
+
+        if (userJobInfo != null)
+        {
+            return userJobInfo;
+        }
+        throw new Exception("Failed to Get User");
+    }
+
+    [HttpPut("EditUserJobInfo")]
+    public IActionResult EditUserJobInfo(UserJobInfo userJobInfo)
+    {
+
+        UserJobInfo? userJobInfoDb = _entityFramework.UserJobInfo
+            .Where(u => u.UserId == userJobInfo.UserId)
+            .FirstOrDefault<UserJobInfo>();
+
+        if (userJobInfoDb != null)
+        {
+            userJobInfoDb.JobTitle = userJobInfo.JobTitle;
+            userJobInfoDb.Department = userJobInfo.Department;
+
+            if (_entityFramework.SaveChanges() > 0)
+            {
+                return Ok();
+            }
+            throw new Exception("Failed to Update UserJobInfo");
+
+        }
+        throw new Exception("Failed to Get UserJobInfo");
+    }
+
+    [HttpPost("AddUserJobInfo")]
+    public IActionResult AddUserJobInfo(UserJobInfo userJobInfo)
+    {
+
+        UserJobInfo userJobInfoDb = _mapper.Map<UserJobInfo>(userJobInfo);
+
+
+        _entityFramework.Add(userJobInfoDb);
+
+        if (_entityFramework.SaveChanges() > 0)
+        {
+            return Ok();
+        }
+
+        throw new Exception("Failed to Add User");
+    }
+
+    [HttpDelete("DeleteUserJobInfo/{userId}")]
+    public IActionResult DeleteUserJobInfo(int userId)
+    {
+
+        UserJobInfo? userJobInfoDb = _entityFramework.UserJobInfo
+            .Where(u => u.UserId == userId)
+            .FirstOrDefault<UserJobInfo>();
+
+        if (userJobInfoDb != null)
+        {
+            _entityFramework.UserJobInfo.Remove(userJobInfoDb);
+
+            if (_entityFramework.SaveChanges() > 0)
+            {
+                return Ok();
+            }
+            throw new Exception("Failed to Delete User");
+
+        }
+        throw new Exception("Failed to Get User");
+    }
+
 
 }
 
