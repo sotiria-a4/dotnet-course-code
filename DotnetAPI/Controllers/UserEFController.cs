@@ -11,10 +11,12 @@ namespace DotnetAPI.Controllers;
 public class UserEFController : ControllerBase
 {
     DataContextEF _entityFramework;
+    IUserRepository _userRepository;
     IMapper _mapper;
-    public UserEFController(IConfiguration config)
+    public UserEFController(IConfiguration config, IUserRepository userRepository)
     {
         _entityFramework = new DataContextEF(config);
+        _userRepository = userRepository;
 
         _mapper = new Mapper(new MapperConfiguration(cfg =>
         {
@@ -30,13 +32,7 @@ public class UserEFController : ControllerBase
 
         IEnumerable<User> users = _entityFramework.Users.ToList<User>();
         return users;
-        // string[] responseArray = new string[]
-        // {
-        //     "user1",
-        //     "user2",
 
-        // };
-        // return responseArray;
     }
     [HttpGet("GetSingleUser/{userId}")]
     //  public IActionResult Test()
@@ -69,7 +65,7 @@ public class UserEFController : ControllerBase
             userDb.Email = user.Email;
             userDb.Gender = user.Gender;
 
-            if (_entityFramework.SaveChanges() > 0)
+            if (_userRepository.SaveChanges())
             {
                 return Ok();
             }
@@ -85,15 +81,9 @@ public class UserEFController : ControllerBase
     {
 
         User userDb = _mapper.Map<User>(user);
+        _userRepository.AddEntity<User>(userDb);
 
-        // userDb.Active = user.Active;
-        // userDb.FirstName = user.FirstName;
-        // userDb.LastName = user.LastName;
-        // userDb.Email = user.Email;
-        // userDb.Gender = user.Gender;
-        _entityFramework.Add(userDb);
-
-        if (_entityFramework.SaveChanges() > 0)
+        if (_userRepository.SaveChanges())
         {
             return Ok();
         }
@@ -112,9 +102,9 @@ public class UserEFController : ControllerBase
 
         if (userDb != null)
         {
-            _entityFramework.Users.Remove(userDb);
+            _userRepository.RemoveEntity<User>(userDb);
 
-            if (_entityFramework.SaveChanges() > 0)
+            if (_userRepository.SaveChanges())
             {
                 return Ok();
             }
@@ -160,7 +150,7 @@ public class UserEFController : ControllerBase
             userJobInfoDb.JobTitle = userJobInfo.JobTitle;
             userJobInfoDb.Department = userJobInfo.Department;
 
-            if (_entityFramework.SaveChanges() > 0)
+            if (_userRepository.SaveChanges())
             {
                 return Ok();
             }
@@ -177,9 +167,9 @@ public class UserEFController : ControllerBase
         UserJobInfo userJobInfoDb = _mapper.Map<UserJobInfo>(userJobInfo);
 
 
-        _entityFramework.Add(userJobInfoDb);
+        _userRepository.AddEntity<UserJobInfo>(userJobInfoDb);
 
-        if (_entityFramework.SaveChanges() > 0)
+        if (_userRepository.SaveChanges())
         {
             return Ok();
         }
@@ -197,9 +187,9 @@ public class UserEFController : ControllerBase
 
         if (userJobInfoDb != null)
         {
-            _entityFramework.UserJobInfo.Remove(userJobInfoDb);
+            _userRepository.RemoveEntity<UserJobInfo>(userJobInfoDb);
 
-            if (_entityFramework.SaveChanges() > 0)
+            if (_userRepository.SaveChanges())
             {
                 return Ok();
             }
