@@ -10,12 +10,10 @@ namespace DotnetAPI.Controllers;
 [Route("[controller]")]
 public class UserEFController : ControllerBase
 {
-    DataContextEF _entityFramework;
     IUserRepository _userRepository;
     IMapper _mapper;
     public UserEFController(IConfiguration config, IUserRepository userRepository)
     {
-        _entityFramework = new DataContextEF(config);
         _userRepository = userRepository;
 
         _mapper = new Mapper(new MapperConfiguration(cfg =>
@@ -29,33 +27,20 @@ public class UserEFController : ControllerBase
     //  public IActionResult Test()
     public IEnumerable<User> GetUsers()
     {
-
-        IEnumerable<User> users = _entityFramework.Users.ToList<User>();
+        IEnumerable<User> users = _userRepository.GetUsers();
         return users;
-
     }
     [HttpGet("GetSingleUser/{userId}")]
     //  public IActionResult Test()
     public User GetSingleUser(int userId)
     {
-        User? user = _entityFramework.Users
-            .Where(u => u.UserId == userId)
-            .FirstOrDefault<User>();
-
-        if (user != null)
-        {
-            return user;
-        }
-        throw new Exception("Failed to Get User");
-
+        return _userRepository.GetSingleUser(userId);
     }
+
     [HttpPut("EditUser")]
     public IActionResult EditUser(User user)
     {
-
-        User? userDb = _entityFramework.Users
-            .Where(u => u.UserId == user.UserId)
-            .FirstOrDefault<User>();
+        User? userDb = _userRepository.GetSingleUser(user.UserId);
 
         if (userDb != null)
         {
@@ -96,9 +81,7 @@ public class UserEFController : ControllerBase
     public IActionResult DeleteUser(int userId)
     {
 
-        User? userDb = _entityFramework.Users
-            .Where(u => u.UserId == userId)
-            .FirstOrDefault<User>();
+        User? userDb = _userRepository.GetSingleUser(userId);
 
         if (userDb != null)
         {
@@ -119,31 +102,20 @@ public class UserEFController : ControllerBase
     public IEnumerable<UserJobInfo> GetUsersJobInfo()
     {
 
-        IEnumerable<UserJobInfo> userJobInfos = _entityFramework.UserJobInfo.ToList<UserJobInfo>();
-        return userJobInfos;
+        return _userRepository.GetUsersJobInfo();
     }
 
     [HttpGet("GetSingleUserJobInfo/{userId}")]
     public UserJobInfo GetSingleUserJobInfo(int userId)
     {
-        UserJobInfo? userJobInfo = _entityFramework.UserJobInfo
-            .Where(u => u.UserId == userId)
-            .FirstOrDefault<UserJobInfo>();
-
-        if (userJobInfo != null)
-        {
-            return userJobInfo;
-        }
-        throw new Exception("Failed to Get User");
+        return _userRepository.GetSingleUserJobInfo(userId);
     }
 
     [HttpPut("EditUserJobInfo")]
     public IActionResult EditUserJobInfo(UserJobInfo userJobInfo)
     {
 
-        UserJobInfo? userJobInfoDb = _entityFramework.UserJobInfo
-            .Where(u => u.UserId == userJobInfo.UserId)
-            .FirstOrDefault<UserJobInfo>();
+        UserJobInfo? userJobInfoDb = _userRepository.GetSingleUserJobInfo(userJobInfo.UserId);
 
         if (userJobInfoDb != null)
         {
@@ -181,9 +153,7 @@ public class UserEFController : ControllerBase
     public IActionResult DeleteUserJobInfo(int userId)
     {
 
-        UserJobInfo? userJobInfoDb = _entityFramework.UserJobInfo
-            .Where(u => u.UserId == userId)
-            .FirstOrDefault<UserJobInfo>();
+        UserJobInfo? userJobInfoDb = _userRepository.GetSingleUserJobInfo(userId);
 
         if (userJobInfoDb != null)
         {
