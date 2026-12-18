@@ -64,7 +64,7 @@ namespace DotnetAPI.Data
             {
                 return userSalary;
             }
-            throw new Exception("Failed to Get User");
+            throw new Exception("Failed to Get UserSalary");
 
         }
 
@@ -84,7 +84,7 @@ namespace DotnetAPI.Data
             {
                 return userJobInfo;
             }
-            throw new Exception("Failed to Get User");
+            throw new Exception("Failed to Get UserJobinfo");
 
         }
     }
