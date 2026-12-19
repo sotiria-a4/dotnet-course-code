@@ -15,5 +15,4 @@ GO
 SELECT [Email],
        [PasswordHash],
        [PasswordSalt]
-FROM   TutorialAppSchema.Auth
-WHERE  Email = '';
+FROM   TutorialAppSchema.Auth WHERE  Email = '';

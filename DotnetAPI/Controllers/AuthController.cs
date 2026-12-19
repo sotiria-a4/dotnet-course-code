@@ -9,8 +9,8 @@ using Microsoft.Data.SqlClient;
 
 namespace DotnetAPI.Controllers
 {
-    [ApiController]
-    [Route("[controller]")]
+    //  [ApiController]
+    //  [Route("[controller]")]
     public class AuthController : ControllerBase
     {
         private readonly DataContextDapper _dapper;
@@ -38,16 +38,7 @@ namespace DotnetAPI.Controllers
                         rng.GetNonZeroBytes(passwordSalt);
                     }
 
-                    string passwordSaltPlusString = _config.GetSection("AppSettings:PasswordKey").Value +
-                        Convert.ToBase64String(passwordSalt);
-
-                    byte[] passwordHash = KeyDerivation.Pbkdf2(
-                        password: userForRegistration.Password,
-                        salt: Encoding.ASCII.GetBytes(passwordSaltPlusString),
-                        prf: KeyDerivationPrf.HMACSHA256,
-                        iterationCount: 100000,
-                        numBytesRequested: 256 / 8
-                    );
+                    byte[] passwordHash = GetPasswordHash(userForRegistration.Password, passwordSalt);
 
                     string sqlAddAuth = @"
                         INSERT INTO TutorialAppSchema.Auth ([Email],
@@ -84,7 +75,46 @@ namespace DotnetAPI.Controllers
         [HttpPost("Login")]
         public IActionResult Login(UserForLoginDto userForLogin)
         {
+            // take their email and pull down their password hash and password salt to compare against
+            string sqlForHashAndSalt = @"SELECT 
+                [PasswordHash],
+                [PasswordSalt] FROM   TutorialAppSchema.Auth WHERE  Email = '" + userForLogin.Email + "'";
+
+            UserForLoginConfirmationDto userForLoginConfirmation = _dapper.LoadDataSingle<UserForLoginConfirmationDto>(sqlForHashAndSalt);
+
+            byte[] passwordHash = GetPasswordHash(userForLogin.Password, userForLoginConfirmation.PasswordSalt);
+
+            // We can't do: if (passwordHash == userForLoginConfirmation.PasswordHash)
+            // A byte[] variable doesn't hold the bytes, it holds a reference (pointer) to where they are in memory
+            // == compares the two pointers not the bytes they point to.
+            // One hash was just computed and the other came from the database, so they are two
+            // different objects in memory: == is always false, even when every byte is the same
+            // So we compare the bytes at each index instead
+
+            for (int i = 0; i < passwordHash.Length; i++)
+            {
+                if (passwordHash[i] != userForLoginConfirmation.PasswordHash[i])
+                {
+                    //throw new Exception("Incorrect Password");
+                    return StatusCode(401, "Incorrect Password!");
+                }
+            }
+
             return Ok();
+        }
+
+        private byte[] GetPasswordHash(string password, byte[] passwordSalt)
+        {
+            string passwordSaltPlusString = _config.GetSection("AppSettings:PasswordKey").Value +
+                Convert.ToBase64String(passwordSalt);
+
+            return KeyDerivation.Pbkdf2(
+                password: password,
+                salt: Encoding.ASCII.GetBytes(passwordSaltPlusString),
+                prf: KeyDerivationPrf.HMACSHA256,
+                iterationCount: 100000,
+                numBytesRequested: 256 / 8
+            );
         }
     }
 }
