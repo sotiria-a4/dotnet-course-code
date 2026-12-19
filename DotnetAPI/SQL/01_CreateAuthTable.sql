@@ -9,3 +9,18 @@ CREATE TABLE TutorialAppSchema.Auth (
     PasswordSalt VARBINARY(MAX)
 )
 GO
+
+
+
+SELECT [Email],
+       [PasswordHash],
+       [PasswordSalt]
+FROM TutorialAppSchema.Auth where Email =''
+
+SELECT [UserId],
+       [FirstName],
+       [LastName],
+       [Email],
+       [Gender],
+       [Active]
+FROM TutorialAppSchema.Users WHERE FirstName = 'Test'
