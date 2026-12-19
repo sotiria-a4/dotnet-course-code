@@ -24,3 +24,5 @@ SELECT [UserId],
        [Gender],
        [Active]
 FROM TutorialAppSchema.Users WHERE FirstName = 'Test'
+
+SELECT UserId FROM TutorialAppSchema.Users WHERE Email = ''
