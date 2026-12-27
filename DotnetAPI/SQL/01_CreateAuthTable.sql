@@ -74,19 +74,19 @@ WHERE  PostTitle LIKE '%search%'
 GO
 ALTER PROCEDURE TutorialAppSchema.spUsers_Get
 /*EXEC TutorialAppSchema.spUsers_Get @UserId=3 */
-@UserId INT=NULL
+    @UserId INT=NULL
 AS
 BEGIN
-    -- SELECT UserJobInfo.Department
-    --     , AVG(UserSalary.Salary) AvgSalary
-    -- FROM   TutorialAppSchema.Users AS Users
-    --     LEFT JOIN
-    --        TutorialAppSchema.UserSalary AS UserSalary
-    --        ON UserSalary.UserId = Users.UserId
-    --     LEFT JOIN
-    --        TutorialAppSchema.UserJobInfo AS UserJobInfo
-    --        ON UserJobInfo.UserId = Users.UserId
-    --     GROUP BY UserJobInfo.Department
+    SELECT UserJobInfo.Department
+        , AVG(UserSalary.Salary) AvgSalary
+    FROM   TutorialAppSchema.Users AS Users
+        LEFT JOIN
+           TutorialAppSchema.UserSalary AS UserSalary
+           ON UserSalary.UserId = Users.UserId
+        LEFT JOIN
+           TutorialAppSchema.UserJobInfo AS UserJobInfo
+           ON UserJobInfo.UserId = Users.UserId
+        GROUP BY UserJobInfo.Department
     SELECT [Users].[UserId],
            [Users].[FirstName],
            [Users].[LastName],
