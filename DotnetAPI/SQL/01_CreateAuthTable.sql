@@ -133,3 +133,6 @@ BEGIN
 END
 
 
+-- UPDATE TutorialAppSchema.Posts
+-- SET    UserId = 1002
+-- WHERE  PostId = 1;
