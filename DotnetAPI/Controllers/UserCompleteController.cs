@@ -21,8 +21,8 @@ public class UserCompleteController : ControllerBase
     {
         return _dapper.LoadDataSingle<DateTime>("SELECT GETDATE()");
     }
+
     [HttpGet("GetUsers/{userId}/{isActive}")]
-    //  public IActionResult Test()
     public IEnumerable<UserComplete> GetUsers(int userId, bool isActive)
     {
         string sql = @"EXEC TutorialAppSchema.spUsers_Get";
@@ -47,50 +47,26 @@ public class UserCompleteController : ControllerBase
         return users;
     }
 
-    [HttpPut("EditUser")]
-    public IActionResult EditUser(User user)
+    [HttpPut("UpsertUser")]
+    public IActionResult UpsertUser(UserComplete userComplete)
     {
-        string sql = @"
-        UPDATE TutorialAppSchema.Users
-            SET [FirstName] = '" + user.FirstName +
-                 "', [LastName] = '" + user.LastName +
-                 "', [Email] = '" + user.Email +
-                 "',[Gender] = '" + user.Gender +
-                 "',[Active] = '" + user.Active +
-             "' WHERE UserId = " + user.UserId;
+        string sql = @"EXEC TutorialAppSchema.spUser_Upsert
+            @FirstName = '" + userComplete.FirstName +
+                 "', @LastName = '" + userComplete.LastName +
+                 "', @Email = '" + userComplete.Email +
+                 "', @Gender = '" + userComplete.Gender +
+                 "', @JobTitle = '" + userComplete.JobTitle +
+                 "', @Department = '" + userComplete.Department +
+                 "', @Salary = '" + userComplete.Salary +
+                 "', @Active = '" + userComplete.Active +
+                 "', @UserId = " + userComplete.UserId;
+
         Console.WriteLine(sql);
         if (_dapper.ExecuteSql(sql))
         {
             return Ok();
         }
         throw new Exception("Fail to Update User");
-
-    }
-
-    [HttpPost("AddUser")]
-    public IActionResult AddUser(UserToAddDto user)
-    {
-        string sql = @"INSERT INTO TutorialAppSchema.Users(
-            [FirstName],
-            [LastName],
-            [Email],
-            [Gender],
-            [Active] 
-        ) VALUES (" +
-                "'" + user.FirstName +
-                 "',  '" + user.LastName +
-                 "', '" + user.Email +
-                 "', '" + user.Gender +
-                 "', '" + user.Active +
-
-        "')";
-
-        Console.WriteLine(sql);
-        if (_dapper.ExecuteSql(sql))
-        {
-            return Ok();
-        }
-        throw new Exception("Fail to Add User");
 
     }
 
@@ -98,80 +74,14 @@ public class UserCompleteController : ControllerBase
 
     public IActionResult DeleteUser(int userId)
     {
-        string sql = @"
-        DELETE FROM TutorialAppSchema.Users
-            WHERE UserId = " + userId.ToString();
+        string sql = @"TutorialAppSchema.spUser_Delete
+            @UserId = " + userId.ToString();
 
-        Console.WriteLine(sql);
         if (_dapper.ExecuteSql(sql))
         {
             return Ok();
         }
         throw new Exception("Fail to Delete User");
-    }
-
-    [HttpGet("GetUsersSalary")]
-    //  public IActionResult Test()
-    public IEnumerable<UserSalary> GetUsersSalary()
-    {
-        string sql = @"
-            SELECT [UserId],
-                [Salary],
-                [AvgSalary]
-            FROM TutorialAppSchema.UserSalary";
-        IEnumerable<UserSalary> userSalaries = _dapper.LoadData<UserSalary>(sql);
-        return userSalaries;
-    }
-
-    [HttpPut("EditUserSalary")]
-    public IActionResult EditUserSalary(UserSalary userSalary)
-    {
-        string sql = @"
-        UPDATE TutorialAppSchema.UserSalary
-            SET [Salary] = '" + userSalary.Salary +
-             "' WHERE UserId = " + userSalary.UserId;
-        Console.WriteLine(sql);
-        if (_dapper.ExecuteSql(sql))
-        {
-            return Ok();
-        }
-        throw new Exception("Fail to Update User");
-    }
-
-    [HttpPost("AddUserSalary")]
-    public IActionResult AddUserSalary(UserSalary userSalary)
-    {
-        string sql = @"
-        INSERT INTO TutorialAppSchema.UserSalary(
-            UserId,
-            Salary
-        ) VALUES (" + userSalary.UserId
-            + ", " + userSalary.Salary
-            + ")";
-
-
-        Console.WriteLine(sql);
-        if (_dapper.ExecuteSql(sql))
-        {
-            return Ok();
-        }
-        throw new Exception("Fail to Add User Salary");
-    }
-
-    [HttpDelete("DeleteUserSalary/{userId}")]
-
-    public IActionResult DeleteUserSalary(int userId)
-    {
-        string sql = @"
-        DELETE FROM TutorialAppSchema.UserSalary
-            WHERE UserId = " + userId.ToString();
-
-        Console.WriteLine(sql);
-        if (_dapper.ExecuteSql(sql))
-        {
-            return Ok();
-        }
-        throw new Exception("Fail to Delete UserSalary");
     }
 
 
