@@ -2,21 +2,27 @@ using System.Data;
 using Dapper;
 using DotnetAPI.Data;
 using DotnetAPI.Dtos;
+using DotnetAPI.Helpers;
 using DotnetAPI.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration.UserSecrets;
 
 namespace DotnetAPI.Controllers;
 
+[Authorize]
 [ApiController] // add a tag this will give us built in functionality
 [Route("[controller]")]
 public class UserCompleteController : ControllerBase
 {
-    DataContextDapper _dapper;
+    private readonly DataContextDapper _dapper;
+    private readonly ReusableSql _reusableSql;
     public UserCompleteController(IConfiguration config)
     {
         _dapper = new DataContextDapper(config);
+        _reusableSql = new ReusableSql(config);
+
     }
 
     [HttpGet("TestConnection")]
@@ -57,30 +63,8 @@ public class UserCompleteController : ControllerBase
     [HttpPut("UpsertUser")]
     public IActionResult UpsertUser(UserComplete userComplete)
     {
-        string sql = @"EXEC TutorialAppSchema.spUser_Upsert
-            @FirstName = @FirstNameParameter, 
-            @LastName = @LastNameParameter,
-            @Email = @EmailParameter,
-            @Gender = @GenderParameter,
-            @JobTitle = @JobTitleParameter,
-            @Department = @DepartmentParameter,
-            @Salary = @SalaryParameter,
-            @Active = @ActiveParameter, 
-            @UserId = @UserIdParameter";
 
-        DynamicParameters sqlParameters = new DynamicParameters();
-        sqlParameters.Add("@FirstNameParameter", userComplete.FirstName, DbType.String);
-        sqlParameters.Add("@LastNameParameter", userComplete.LastName, DbType.String);
-        sqlParameters.Add("@EmailParameter", userComplete.Email, DbType.String);
-        sqlParameters.Add("@GenderParameter", userComplete.Gender, DbType.String);
-        sqlParameters.Add("@JobTitleParameter", userComplete.JobTitle, DbType.String);
-        sqlParameters.Add("@DepartmentParameter", userComplete.Department, DbType.String);
-        sqlParameters.Add("@SalaryParameter", userComplete.Salary, DbType.Decimal);
-        sqlParameters.Add("@ActiveParameter", userComplete.Active, DbType.Boolean);
-        sqlParameters.Add("@UserIdParameter", userComplete.UserId, DbType.Int32);
-
-        Console.WriteLine(sql);
-        if (_dapper.ExecuteSqlWithParameters(sql, sqlParameters))
+        if (_reusableSql.UpsertUser(userComplete))
         {
             return Ok();
         }

@@ -3,10 +3,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using AutoMapper;
 using Dapper;
 using DotnetAPI.Data;
 using DotnetAPI.Dtos;
 using DotnetAPI.Helpers;
+using DotnetAPI.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +24,18 @@ namespace DotnetAPI.Controllers
     {
         private readonly DataContextDapper _dapper;
         private readonly AuthHelper _authHelper;
+        private readonly ReusableSql _reusableSql;
+        private readonly IMapper _mapper;
+
         public AuthController(IConfiguration config)
         {
             _dapper = new DataContextDapper(config);
             _authHelper = new AuthHelper(config);
+            _reusableSql = new ReusableSql(config);
+            _mapper = new Mapper(new MapperConfiguration(cfg =>
+            {
+                cfg.CreateMap<UserForRegistrationDto, UserComplete>();
+            }));
         }
 
         [AllowAnonymous] // allows to receive an anonymous request
@@ -48,30 +58,11 @@ namespace DotnetAPI.Controllers
 
                     if (_authHelper.SetPassword(UserForSetPassword))
                     {
-                        string sqlAddUser = @"EXEC TutorialAppSchema.spUser_Upsert
-                            @FirstName = '" + userForRegistration.FirstName +
-                            "', @LastName = '" + userForRegistration.LastName +
-                            "', @Email = '" + userForRegistration.Email +
-                            "', @Gender = '" + userForRegistration.Gender +
-                            "', @JobTitle = '" + userForRegistration.JobTitle +
-                            "', @Department = '" + userForRegistration.Department +
-                            "', @Salary = '" + userForRegistration.Salary +
-                            "', @Active = 1";
+                        UserComplete userComplete = _mapper.Map<UserComplete>(userForRegistration);
 
-                        // string sqlAddUser = @"
-                        //     INSERT INTO TutorialAppSchema.Users(
-                        //         [FirstName],
-                        //         [LastName],
-                        //         [Email],
-                        //         [Gender],
-                        //         [Active] 
-                        //     ) VALUES (" +
-                        //            "'" + userForRegistration.FirstName +
-                        //            "',  '" + userForRegistration.LastName +
-                        //            "', '" + userForRegistration.Email +
-                        //            "', '" + userForRegistration.Gender +
-                        //            "', 1)";
-                        if (_dapper.ExecuteSql(sqlAddUser))
+                        userComplete.Active = true;
+
+                        if (_reusableSql.UpsertUser(userComplete))
                         {
                             return Ok();
                         }
