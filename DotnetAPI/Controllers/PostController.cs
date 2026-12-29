@@ -1,6 +1,5 @@
 using DotnetAPI.Data;
 using DotnetAPI.Models;
-using DotnetAPI.Models.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
