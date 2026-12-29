@@ -100,11 +100,17 @@ namespace DotnetAPI.Controllers
         public IActionResult Login(UserForLoginDto userForLogin)
         {
             // take their email and pull down their password hash and password salt to compare against
-            string sqlForHashAndSalt = @"SELECT 
-                [PasswordHash],
-                [PasswordSalt] FROM   TutorialAppSchema.Auth WHERE  Email = '" + userForLogin.Email + "'";
+            string sqlForHashAndSalt = @"EXEC TutorialAppSchema.spLoginConfirmation_Get
+                @Email = @EmailParam";
 
-            UserForLoginConfirmationDto userForLoginConfirmation = _dapper.LoadDataSingle<UserForLoginConfirmationDto>(sqlForHashAndSalt);
+            List<SqlParameter> sqlParameters = new List<SqlParameter>();
+
+            SqlParameter emailParameter = new SqlParameter("@EmailParam", SqlDbType.VarChar);
+            emailParameter.Value = userForLogin.Email;
+            sqlParameters.Add(emailParameter);
+
+            UserForLoginConfirmationDto userForLoginConfirmation = _dapper
+                .LoadDataSingleWithParameters<UserForLoginConfirmationDto>(sqlForHashAndSalt, sqlParameters);
 
             byte[] passwordHash = _authHelper.GetPasswordHash(userForLogin.Password, userForLoginConfirmation.PasswordSalt);
 
@@ -123,11 +129,11 @@ namespace DotnetAPI.Controllers
                     return StatusCode(401, "Incorrect Password!");
                 }
             }
-            string userIdSql = @"
-                SELECT UserId FROM TutorialAppSchema.Users WHERE Email = '" +
-                userForLogin.Email + "'";
+            string userIdSql = @"EXEC TutorialAppSchema.spUserId_Get
+                 @Email = @EmailParam";
 
-            int userId = _dapper.LoadDataSingle<int>(userIdSql);
+
+            int userId = _dapper.LoadDataSingleWithParameters<int>(userIdSql, sqlParameters);
 
             return Ok(new Dictionary<string, string>
             {
@@ -140,10 +146,16 @@ namespace DotnetAPI.Controllers
         {
             string userId = User.FindFirst("userId")?.Value + "";
 
-            string userIdSql = "SELECT userId FROM TutorialAppSchema.Users WHERE UserId= "
-                + userId;
+            string userIdSql = @"EXEC TutorialAppSchema.spUserId_Get
+                 @UserId = @UserIdParam";
 
-            int userIdFromDB = _dapper.LoadDataSingle<int>(userIdSql);
+            List<SqlParameter> sqlParameters = new List<SqlParameter>();
+
+            SqlParameter userIdParameter = new SqlParameter("@UserIdParam", SqlDbType.Int);
+            userIdParameter.Value = int.Parse(userId);
+            sqlParameters.Add(userIdParameter);
+
+            int userIdFromDB = _dapper.LoadDataSingleWithParameters<int>(userIdSql, sqlParameters);
 
             return Ok(new Dictionary<string, string>
             {
