@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Dapper;
 using DotnetAPI.Data;
 using DotnetAPI.Dtos;
 using DotnetAPI.Helpers;
@@ -103,11 +104,13 @@ namespace DotnetAPI.Controllers
             string sqlForHashAndSalt = @"EXEC TutorialAppSchema.spLoginConfirmation_Get
                 @Email = @EmailParam";
 
-            List<SqlParameter> sqlParameters = new List<SqlParameter>();
+            DynamicParameters sqlParameters = new DynamicParameters();
 
-            SqlParameter emailParameter = new SqlParameter("@EmailParam", SqlDbType.VarChar);
-            emailParameter.Value = userForLogin.Email;
-            sqlParameters.Add(emailParameter);
+            // SqlParameter emailParameter = new SqlParameter("@EmailParam", SqlDbType.VarChar);
+            // emailParameter.Value = userForLogin.Email;
+            // sqlParameters.Add(emailParameter);
+
+            sqlParameters.Add("@EmailParam", userForLogin.Email, DbType.String);
 
             UserForLoginConfirmationDto userForLoginConfirmation = _dapper
                 .LoadDataSingleWithParameters<UserForLoginConfirmationDto>(sqlForHashAndSalt, sqlParameters);
@@ -149,11 +152,11 @@ namespace DotnetAPI.Controllers
             string userIdSql = @"EXEC TutorialAppSchema.spUserId_Get
                  @UserId = @UserIdParam";
 
-            List<SqlParameter> sqlParameters = new List<SqlParameter>();
+            DynamicParameters sqlParameters = new DynamicParameters();
 
-            SqlParameter userIdParameter = new SqlParameter("@UserIdParam", SqlDbType.Int);
-            userIdParameter.Value = int.Parse(userId);
-            sqlParameters.Add(userIdParameter);
+            // SqlParameter userIdParameter = new SqlParameter("@UserIdParam", SqlDbType.Int);
+            // userIdParameter.Value = int.Parse(userId);
+            // sqlParameters.Add(userIdParameter);
 
             int userIdFromDB = _dapper.LoadDataSingleWithParameters<int>(userIdSql, sqlParameters);
 
