@@ -1,7 +1,10 @@
+using System.Data;
+using Dapper;
 using DotnetAPI.Data;
 using DotnetAPI.Dtos;
 using DotnetAPI.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration.UserSecrets;
 
 namespace DotnetAPI.Controllers;
@@ -26,24 +29,28 @@ public class UserCompleteController : ControllerBase
     public IEnumerable<UserComplete> GetUsers(int userId, bool isActive)
     {
         string sql = @"EXEC TutorialAppSchema.spUsers_Get";
-        string parameters = "";
+        string stringParameters = "";
+        DynamicParameters sqlParameters = new DynamicParameters();
+
         if (userId != 0)
         {
-            parameters += ", @UserId=" + userId.ToString();
+            stringParameters += ", @UserId=@UserIdParameter";
+            sqlParameters.Add("@UserIdParameter", userId, DbType.Int32);
         }
         if (isActive)
         {
-            parameters += ", @Active=" + isActive.ToString();
+            stringParameters += ", @Active=@ActiveParameter";
+            sqlParameters.Add("@ActiveParameter", isActive, DbType.Boolean);
         }
 
-        if (parameters.Length > 0)
+        if (stringParameters.Length > 0)
         {
-            sql += parameters.Substring(1);
+            sql += stringParameters.Substring(1);
         }
 
-        Console.WriteLine(sql);
+        // Console.WriteLine(sql);
 
-        IEnumerable<UserComplete> users = _dapper.LoadData<UserComplete>(sql);
+        IEnumerable<UserComplete> users = _dapper.LoadDataWithParameters<UserComplete>(sql, sqlParameters);
         return users;
     }
 
@@ -51,18 +58,29 @@ public class UserCompleteController : ControllerBase
     public IActionResult UpsertUser(UserComplete userComplete)
     {
         string sql = @"EXEC TutorialAppSchema.spUser_Upsert
-            @FirstName = '" + userComplete.FirstName +
-                 "', @LastName = '" + userComplete.LastName +
-                 "', @Email = '" + userComplete.Email +
-                 "', @Gender = '" + userComplete.Gender +
-                 "', @JobTitle = '" + userComplete.JobTitle +
-                 "', @Department = '" + userComplete.Department +
-                 "', @Salary = '" + userComplete.Salary +
-                 "', @Active = '" + userComplete.Active +
-                 "', @UserId = " + userComplete.UserId;
+            @FirstName = @FirstNameParameter, 
+            @LastName = @LastNameParameter,
+            @Email = @EmailParameter,
+            @Gender = @GenderParameter,
+            @JobTitle = @JobTitleParameter,
+            @Department = @DepartmentParameter,
+            @Salary = @SalaryParameter,
+            @Active = @ActiveParameter, 
+            @UserId = @UserIdParameter";
+
+        DynamicParameters sqlParameters = new DynamicParameters();
+        sqlParameters.Add("@FirstNameParameter", userComplete.FirstName, DbType.String);
+        sqlParameters.Add("@LastNameParameter", userComplete.LastName, DbType.String);
+        sqlParameters.Add("@EmailParameter", userComplete.Email, DbType.String);
+        sqlParameters.Add("@GenderParameter", userComplete.Gender, DbType.String);
+        sqlParameters.Add("@JobTitleParameter", userComplete.JobTitle, DbType.String);
+        sqlParameters.Add("@DepartmentParameter", userComplete.Department, DbType.String);
+        sqlParameters.Add("@SalaryParameter", userComplete.Salary, DbType.Decimal);
+        sqlParameters.Add("@ActiveParameter", userComplete.Active, DbType.Boolean);
+        sqlParameters.Add("@UserIdParameter", userComplete.UserId, DbType.Int32);
 
         Console.WriteLine(sql);
-        if (_dapper.ExecuteSql(sql))
+        if (_dapper.ExecuteSqlWithParameters(sql, sqlParameters))
         {
             return Ok();
         }
@@ -75,9 +93,12 @@ public class UserCompleteController : ControllerBase
     public IActionResult DeleteUser(int userId)
     {
         string sql = @"TutorialAppSchema.spUser_Delete
-            @UserId = " + userId.ToString();
+            @UserId = @UserIdParameter ";
 
-        if (_dapper.ExecuteSql(sql))
+        DynamicParameters sqlParameters = new DynamicParameters();
+        sqlParameters.Add("@UserIdParameter", userId, DbType.Int32);
+
+        if (_dapper.ExecuteSqlWithParameters(sql, sqlParameters))
         {
             return Ok();
         }
