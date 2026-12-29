@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Dapper;
 using DotnetAPI.Data;
 using DotnetAPI.Dtos;
 using DotnetAPI.Helpers;
@@ -39,48 +40,37 @@ namespace DotnetAPI.Controllers
                 IEnumerable<string> existingUsers = _dapper.LoadData<string>(sqlCheckUserExist);
                 if (existingUsers.Count() == 0)
                 {
-                    byte[] passwordSalt = new byte[128 / 8];
-                    using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
+                    UserForLoginDto UserForSetPassword = new UserForLoginDto()
                     {
-                        rng.GetNonZeroBytes(passwordSalt);
-                    }
+                        Email = userForRegistration.Email,
+                        Password = userForRegistration.Password
+                    };
 
-                    byte[] passwordHash = _authHelper.GetPasswordHash(userForRegistration.Password, passwordSalt);
-
-                    string sqlAddAuth = @"
-                        INSERT INTO TutorialAppSchema.Auth ([Email],
-                        [PasswordHash],
-                        [PasswordSalt]) VALUES ('" + userForRegistration.Email +
-                        "', @PasswordHash, @PasswordSalt)";
-
-                    // Console.WriteLine(sqlAddAuth);
-
-                    List<SqlParameter> sqlParameters = new List<SqlParameter>();
-
-                    SqlParameter passwordSaltParameter = new SqlParameter("@PasswordSalt", SqlDbType.VarBinary);
-                    passwordSaltParameter.Value = passwordSalt;
-
-                    SqlParameter passwordHashParameter = new SqlParameter("@PasswordHash", SqlDbType.VarBinary);
-                    passwordHashParameter.Value = passwordHash;
-
-                    sqlParameters.Add(passwordSaltParameter);
-                    sqlParameters.Add(passwordHashParameter);
-
-                    if (_dapper.ExecuteSqlWithParameters(sqlAddAuth, sqlParameters))
+                    if (_authHelper.SetPassword(UserForSetPassword))
                     {
-                        string sqlAddUser = @"
-                            INSERT INTO TutorialAppSchema.Users(
-                                [FirstName],
-                                [LastName],
-                                [Email],
-                                [Gender],
-                                [Active] 
-                            ) VALUES (" +
-                                   "'" + userForRegistration.FirstName +
-                                   "',  '" + userForRegistration.LastName +
-                                   "', '" + userForRegistration.Email +
-                                   "', '" + userForRegistration.Gender +
-                                   "', 1)";
+                        string sqlAddUser = @"EXEC TutorialAppSchema.spUser_Upsert
+                            @FirstName = '" + userForRegistration.FirstName +
+                            "', @LastName = '" + userForRegistration.LastName +
+                            "', @Email = '" + userForRegistration.Email +
+                            "', @Gender = '" + userForRegistration.Gender +
+                            "', @JobTitle = '" + userForRegistration.JobTitle +
+                            "', @Department = '" + userForRegistration.Department +
+                            "', @Salary = '" + userForRegistration.Salary +
+                            "', @Active = 1";
+
+                        // string sqlAddUser = @"
+                        //     INSERT INTO TutorialAppSchema.Users(
+                        //         [FirstName],
+                        //         [LastName],
+                        //         [Email],
+                        //         [Gender],
+                        //         [Active] 
+                        //     ) VALUES (" +
+                        //            "'" + userForRegistration.FirstName +
+                        //            "',  '" + userForRegistration.LastName +
+                        //            "', '" + userForRegistration.Email +
+                        //            "', '" + userForRegistration.Gender +
+                        //            "', 1)";
                         if (_dapper.ExecuteSql(sqlAddUser))
                         {
                             return Ok();
@@ -95,16 +85,35 @@ namespace DotnetAPI.Controllers
             }
             throw new Exception("Passwords do not match!");
         }
+
+        [HttpPut("ResetPassword")]
+        public IActionResult ResetPassword(UserForLoginDto userForSetPassword)
+        {
+            if (_authHelper.SetPassword(userForSetPassword))
+            {
+                return Ok();
+            }
+            throw new Exception("Failed to update password!");
+        }
+
         [AllowAnonymous]
         [HttpPost("Login")]
         public IActionResult Login(UserForLoginDto userForLogin)
         {
             // take their email and pull down their password hash and password salt to compare against
-            string sqlForHashAndSalt = @"SELECT 
-                [PasswordHash],
-                [PasswordSalt] FROM   TutorialAppSchema.Auth WHERE  Email = '" + userForLogin.Email + "'";
+            string sqlForHashAndSalt = @"EXEC TutorialAppSchema.spLoginConfirmation_Get
+                @Email = @EmailParam";
 
-            UserForLoginConfirmationDto userForLoginConfirmation = _dapper.LoadDataSingle<UserForLoginConfirmationDto>(sqlForHashAndSalt);
+            DynamicParameters sqlParameters = new DynamicParameters();
+
+            // SqlParameter emailParameter = new SqlParameter("@EmailParam", SqlDbType.VarChar);
+            // emailParameter.Value = userForLogin.Email;
+            // sqlParameters.Add(emailParameter);
+
+            sqlParameters.Add("@EmailParam", userForLogin.Email, DbType.String);
+
+            UserForLoginConfirmationDto userForLoginConfirmation = _dapper
+                .LoadDataSingleWithParameters<UserForLoginConfirmationDto>(sqlForHashAndSalt, sqlParameters);
 
             byte[] passwordHash = _authHelper.GetPasswordHash(userForLogin.Password, userForLoginConfirmation.PasswordSalt);
 
@@ -123,11 +132,11 @@ namespace DotnetAPI.Controllers
                     return StatusCode(401, "Incorrect Password!");
                 }
             }
-            string userIdSql = @"
-                SELECT UserId FROM TutorialAppSchema.Users WHERE Email = '" +
-                userForLogin.Email + "'";
+            string userIdSql = @"EXEC TutorialAppSchema.spUserId_Get
+                 @Email = @EmailParam";
 
-            int userId = _dapper.LoadDataSingle<int>(userIdSql);
+
+            int userId = _dapper.LoadDataSingleWithParameters<int>(userIdSql, sqlParameters);
 
             return Ok(new Dictionary<string, string>
             {
@@ -140,10 +149,16 @@ namespace DotnetAPI.Controllers
         {
             string userId = User.FindFirst("userId")?.Value + "";
 
-            string userIdSql = "SELECT userId FROM TutorialAppSchema.Users WHERE UserId= "
-                + userId;
+            string userIdSql = @"EXEC TutorialAppSchema.spUserId_Get
+                 @UserId = @UserIdParam";
 
-            int userIdFromDB = _dapper.LoadDataSingle<int>(userIdSql);
+            DynamicParameters sqlParameters = new DynamicParameters();
+
+            // SqlParameter userIdParameter = new SqlParameter("@UserIdParam", SqlDbType.Int);
+            // userIdParameter.Value = int.Parse(userId);
+            // sqlParameters.Add(userIdParameter);
+
+            int userIdFromDB = _dapper.LoadDataSingleWithParameters<int>(userIdSql, sqlParameters);
 
             return Ok(new Dictionary<string, string>
             {
